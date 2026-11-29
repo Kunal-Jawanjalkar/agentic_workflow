@@ -27,6 +27,7 @@ export function LlmConfigFields({
   return (
     <div className="space-y-4">
       <CredentialModelFields
+        key={nodeId}
         credentialLabel={config.credential_label ?? ''}
         model={config.model ?? ''}
         onPatch={onPatch}

@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Edge, Node } from '@xyflow/react'
 
+import { Input } from '@/components/ui/input'
 import { providerLabel } from '@/features/credentials/api'
 import { useCredentials } from '@/features/credentials/hooks'
 import {
@@ -12,8 +13,10 @@ import {
 } from '@/features/workflows/builder/llm-config'
 import type { BuilderNodeData } from '@/features/workflows/builder/types'
 
+const CUSTOM_MODEL_VALUE = '__custom__'
+
 const controlClassName =
-  'h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30'
+  'h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground dark:bg-input/30'
 
 const textareaClassName =
   'min-h-28 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm dark:bg-input/30'
@@ -31,7 +34,9 @@ export function CredentialModelFields({
 }: CredentialModelFieldsProps) {
   const credentialSelectId = useId()
   const modelSelectId = useId()
+  const customModelInputId = useId()
   const { data: credentials = [], isPending: isLoadingCredentials } = useCredentials()
+  const [customMode, setCustomMode] = useState(false)
 
   const hasSavedCredentialMatch = credentials.some(
     (cred) => cred.name === credentialLabel || cred.id === credentialLabel,
@@ -40,8 +45,10 @@ export function CredentialModelFields({
   const modelGroups = modelOptionsForCredential(credentials, credentialLabel)
   const allListedModels = modelGroups.flatMap((group) => group.options.map((option) => option.value))
   const hasModelInList = model !== '' && allListedModels.includes(model)
+  const isCustomModel = customMode || (model !== '' && !hasModelInList)
 
   const handleCredentialChange = (nextLabel: string) => {
+    setCustomMode(false)
     const matched = credentials.find((cred) => cred.name === nextLabel)
     const nextProvider = normalizeProvider(matched?.provider)
 
@@ -108,11 +115,18 @@ export function CredentialModelFields({
         <select
           id={modelSelectId}
           className={controlClassName}
-          value={model}
-          onChange={(event) => onPatch({ model: event.target.value })}
+          value={isCustomModel ? CUSTOM_MODEL_VALUE : model}
+          onChange={(event) => {
+            const nextValue = event.target.value
+            if (nextValue === CUSTOM_MODEL_VALUE) {
+              setCustomMode(true)
+              return
+            }
+            setCustomMode(false)
+            onPatch({ model: nextValue })
+          }}
         >
           <option value="">Select model…</option>
-          {!hasModelInList && model !== '' ? <option value={model}>{model}</option> : null}
           {modelGroups.map((group) => (
             <optgroup key={group.group} label={group.group}>
               {group.options.map((option) => (
@@ -122,7 +136,22 @@ export function CredentialModelFields({
               ))}
             </optgroup>
           ))}
+          <option value={CUSTOM_MODEL_VALUE}>Custom model…</option>
         </select>
+        {isCustomModel ? (
+          <div className="pt-1">
+            <label htmlFor={customModelInputId} className="sr-only">
+              Custom model name
+            </label>
+            <Input
+              id={customModelInputId}
+              aria-label="Custom model name"
+              value={model}
+              placeholder="e.g. gpt-5-mini, claude-opus-4-1, gemini-2.5-pro"
+              onChange={(event) => onPatch({ model: event.target.value })}
+            />
+          </div>
+        ) : null}
       </div>
     </>
   )

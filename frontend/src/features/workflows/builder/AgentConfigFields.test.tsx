@@ -240,4 +240,35 @@ describe('AgentConfigFields', () => {
     await user.click(screen.getByRole('button', { name: 'Toggle chat memory' }))
     expect(onPatch).toHaveBeenCalledWith({ memory_enabled: false })
   })
+
+  it('supports entering a custom model name in Agent node config', async () => {
+    const user = userEvent.setup()
+    const onPatch = vi.fn()
+
+    renderWithProviders(
+      <AgentConfigFields
+        nodeId="agent-1"
+        configSchema={agentSchema}
+        config={{
+          credential_label: 'Gemini Key',
+          model: 'gemini-2.5-pro-custom',
+          system_prompt: '',
+          prompt: '',
+          tools: [],
+          max_iterations: 5,
+          structured_output: false,
+        }}
+        nodes={sampleNodes}
+        edges={sampleEdges}
+        onPatch={onPatch}
+      />,
+    )
+
+    expect(await screen.findByLabelText('Model')).toHaveValue('__custom__')
+    const customInput = screen.getByLabelText('Custom model name')
+    expect(customInput).toHaveValue('gemini-2.5-pro-custom')
+
+    await user.type(customInput, '2')
+    expect(onPatch).toHaveBeenCalledWith({ model: 'gemini-2.5-pro-custom2' })
+  })
 })

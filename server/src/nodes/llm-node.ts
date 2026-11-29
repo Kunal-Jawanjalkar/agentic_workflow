@@ -7,12 +7,15 @@ import { HttpDetailException } from '../common/http-detail.exception'
 import { CredentialsService } from '../credentials/credentials.service'
 
 import {
+  ChatModelOptions,
   createLangChainChatModel,
   extractApiKey,
+  extractBaseUrl,
   extractMessageText,
   interpolatePrompt,
   isPlainObject,
   parseJsonResponse,
+  parseOptionalBaseUrl,
 } from './llm-shared'
 import {
   NodeExecutionContext,
@@ -26,6 +29,7 @@ export { interpolatePrompt }
 export interface LlmNodeConfig {
   credential_label: string
   model: string
+  base_url?: string
   prompt: string
   structured_output: boolean
 }
@@ -51,6 +55,7 @@ export class LlmNodeExecutor implements NodeExecutor<LlmNodeConfig> {
       properties: {
         credential_label: { type: 'string', default: '' },
         model: { type: 'string' },
+        base_url: { type: 'string', default: '' },
         prompt: { type: 'string', default: '' },
         structured_output: { type: 'boolean', default: false },
       },
@@ -69,19 +74,26 @@ export class LlmNodeExecutor implements NodeExecutor<LlmNodeConfig> {
 
     const credentialLabel =
       typeof config.credential_label === 'string' ? config.credential_label.trim() : ''
+    const baseUrl = parseOptionalBaseUrl(config.base_url, 'LLM')
     const prompt = typeof config.prompt === 'string' ? config.prompt : ''
     const structuredOutput = config.structured_output === true
 
     return {
       credential_label: credentialLabel,
       model: config.model.trim(),
+      ...(baseUrl ? { base_url: baseUrl } : {}),
       prompt,
       structured_output: structuredOutput,
     }
   }
 
-  protected createChatModel(provider: string, model: string, apiKey: string): BaseChatModel {
-    return createLangChainChatModel(provider, model, apiKey)
+  protected createChatModel(
+    provider: string,
+    model: string,
+    apiKey: string,
+    options?: ChatModelOptions,
+  ): Promise<BaseChatModel> {
+    return createLangChainChatModel(provider, model, apiKey, options)
   }
 
   async execute(config: LlmNodeConfig, ctx: NodeExecutionContext): Promise<NodeExecutionResult> {
@@ -98,7 +110,13 @@ export class LlmNodeExecutor implements NodeExecutor<LlmNodeConfig> {
       validated.credential_label,
     )
     const apiKey = extractApiKey(credential.secret)
-    const chatModel = this.createChatModel(credential.provider, validated.model, apiKey)
+    const baseURL = validated.base_url ?? extractBaseUrl(credential.secret)
+    const chatModel = await this.createChatModel(
+      credential.provider,
+      validated.model,
+      apiKey,
+      baseURL ? { baseURL } : undefined,
+    )
 
     const input = isPlainObject(ctx.input) ? ctx.input : {}
     const renderedPrompt = interpolatePrompt(validated.prompt, input)

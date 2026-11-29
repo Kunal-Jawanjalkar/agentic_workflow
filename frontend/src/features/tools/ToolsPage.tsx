@@ -1,15 +1,16 @@
-import { Plus, Trash2, Wrench } from 'lucide-react'
+import { Pencil, Plus, Trash2, Wrench } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { providerLabel } from '@/features/credentials/api'
 import { useCredentials } from '@/features/credentials/hooks'
-import type { CustomToolHttpMethod } from '@/features/tools/api'
+import type { CustomToolHttpMethod, CustomToolRecord } from '@/features/tools/api'
 import {
   useCreateCustomTool,
   useCustomTools,
   useDeleteCustomTool,
+  useUpdateCustomTool,
 } from '@/features/tools/hooks'
 import { getMutationErrorMessage } from '@/lib/mutation-error'
 
@@ -20,7 +21,24 @@ type ParamRow = {
   required: boolean
 }
 
+type HeaderRow = {
+  key: string
+  value: string
+}
+
 const HTTP_METHODS: CustomToolHttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
+
+function buildHeadersRecord(rows: HeaderRow[]): Record<string, string> | undefined {
+  const headers: Record<string, string> = {}
+  for (const row of rows) {
+    const key = row.key.trim()
+    if (!key) {
+      continue
+    }
+    headers[key] = row.value.trim()
+  }
+  return Object.keys(headers).length > 0 ? headers : undefined
+}
 
 function buildJsonSchemaFromRows(rows: ParamRow[]): Record<string, unknown> {
   const properties: Record<string, Record<string, string>> = {}
@@ -48,6 +66,47 @@ function buildJsonSchemaFromRows(rows: ParamRow[]): Record<string, unknown> {
   }
 }
 
+function parseRowsFromJsonSchema(schema: Record<string, unknown> | undefined): ParamRow[] {
+  const rawProps =
+    schema && typeof schema.properties === 'object' && schema.properties !== null
+      ? (schema.properties as Record<string, unknown>)
+      : {}
+  const requiredSet = new Set(
+    Array.isArray(schema?.required)
+      ? schema.required.filter((item): item is string => typeof item === 'string')
+      : [],
+  )
+
+  const rows: ParamRow[] = []
+  for (const [paramName, rawDef] of Object.entries(rawProps)) {
+    const def =
+      typeof rawDef === 'object' && rawDef !== null
+        ? (rawDef as { type?: unknown; description?: unknown })
+        : {}
+    const paramType =
+      def.type === 'number' || def.type === 'boolean' || def.type === 'string'
+        ? def.type
+        : 'string'
+    rows.push({
+      name: paramName,
+      type: paramType,
+      description: typeof def.description === 'string' ? def.description : '',
+      required: requiredSet.has(paramName),
+    })
+  }
+  return rows
+}
+
+function parseHeaderRows(headers?: Record<string, string>): HeaderRow[] {
+  if (!headers || typeof headers !== 'object') {
+    return []
+  }
+  return Object.entries(headers).map(([key, value]) => ({
+    key,
+    value: typeof value === 'string' ? value : String(value ?? ''),
+  }))
+}
+
 export function ToolsPage() {
   const nameId = useId()
   const descId = useId()
@@ -59,32 +118,62 @@ export function ToolsPage() {
   const { data: tools = [], isPending, isError } = useCustomTools()
   const { data: credentials = [] } = useCredentials()
   const createMutation = useCreateCustomTool()
+  const updateMutation = useUpdateCustomTool()
   const deleteMutation = useDeleteCustomTool()
 
   const [showForm, setShowForm] = useState(false)
+  const [editingToolId, setEditingToolId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [method, setMethod] = useState<CustomToolHttpMethod>('GET')
   const [url, setUrl] = useState('')
   const [credentialLabel, setCredentialLabel] = useState('')
+  const [headers, setHeaders] = useState<HeaderRow[]>([])
   const [bodyTemplate, setBodyTemplate] = useState('')
   const [params, setParams] = useState<ParamRow[]>([
     { name: 'query', type: 'string', description: 'Lookup value', required: true },
   ])
   const [validationError, setValidationError] = useState<string | null>(null)
 
-  const serverError = getMutationErrorMessage(createMutation.error)
+  const isSaving = createMutation.isPending || updateMutation.isPending
+  const serverError = getMutationErrorMessage(
+    editingToolId ? updateMutation.error : createMutation.error,
+  )
 
   const resetForm = () => {
+    setEditingToolId(null)
     setName('')
     setDescription('')
     setMethod('GET')
     setUrl('')
     setCredentialLabel('')
+    setHeaders([])
     setBodyTemplate('')
     setParams([{ name: 'query', type: 'string', description: 'Lookup value', required: true }])
     setValidationError(null)
     createMutation.reset()
+    updateMutation.reset()
+  }
+
+  const openEditForm = (tool: CustomToolRecord) => {
+    createMutation.reset()
+    updateMutation.reset()
+    setValidationError(null)
+    setEditingToolId(tool.id)
+    setName(tool.name)
+    setDescription(tool.description)
+    setMethod(tool.config.method ?? 'GET')
+    setUrl(tool.config.url ?? '')
+    setCredentialLabel(tool.config.credential_label ?? '')
+    setHeaders(parseHeaderRows(tool.config.headers))
+    setBodyTemplate(tool.config.body_template ?? '')
+    setParams(parseRowsFromJsonSchema(tool.input_schema))
+    setShowForm(true)
+  }
+
+  const closeForm = () => {
+    resetForm()
+    setShowForm(false)
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -94,22 +183,29 @@ export function ToolsPage() {
       return
     }
     setValidationError(null)
+    const builtHeaders = buildHeadersRecord(headers)
+    const payload = {
+      name: name.trim(),
+      description: description.trim(),
+      input_schema: buildJsonSchemaFromRows(params),
+      config: {
+        url: url.trim(),
+        method,
+        ...(builtHeaders ? { headers: builtHeaders } : {}),
+        ...(credentialLabel ? { credential_label: credentialLabel } : {}),
+        ...(method !== 'GET' && bodyTemplate.trim()
+          ? { body_template: bodyTemplate.trim() }
+          : {}),
+      },
+    }
+
     try {
-      await createMutation.mutateAsync({
-        name: name.trim(),
-        description: description.trim(),
-        input_schema: buildJsonSchemaFromRows(params),
-        config: {
-          url: url.trim(),
-          method,
-          ...(credentialLabel ? { credential_label: credentialLabel } : {}),
-          ...(method !== 'GET' && bodyTemplate.trim()
-            ? { body_template: bodyTemplate.trim() }
-            : {}),
-        },
-      })
-      resetForm()
-      setShowForm(false)
+      if (editingToolId) {
+        await updateMutation.mutateAsync({ toolId: editingToolId, input: payload })
+      } else {
+        await createMutation.mutateAsync(payload)
+      }
+      closeForm()
     } catch {
       // Displayed via serverError
     }
@@ -143,8 +239,10 @@ export function ToolsPage() {
       {showForm ? (
         <section className="rounded-xl border border-border/60 bg-card p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-medium">Create custom HTTP tool</h2>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>
+            <h2 className="text-base font-medium">
+              {editingToolId ? 'Edit custom HTTP tool' : 'Create custom HTTP tool'}
+            </h2>
+            <Button type="button" variant="ghost" size="sm" onClick={closeForm}>
               Cancel
             </Button>
           </div>
@@ -172,7 +270,7 @@ export function ToolsPage() {
                   id={credId}
                   value={credentialLabel}
                   onChange={(event) => setCredentialLabel(event.target.value)}
-                  className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30"
+                  className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground dark:bg-input/30"
                 >
                   <option value="">None</option>
                   {credentials.map((cred) => (
@@ -181,6 +279,12 @@ export function ToolsPage() {
                     </option>
                   ))}
                 </select>
+                <p className="text-xs text-muted-foreground">
+                  Injects{' '}
+                  <code className="font-mono text-[11px]">Authorization: Bearer &lt;token&gt;</code>{' '}
+                  at runtime unless overridden by an <code className="font-mono text-[11px]">Authorization</code>{' '}
+                  header below.
+                </p>
               </div>
             </div>
 
@@ -225,6 +329,66 @@ export function ToolsPage() {
                   onChange={(event) => setUrl(event.target.value)}
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Request headers (optional)</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setHeaders((curr) => [...curr, { key: '', value: '' }])}
+                >
+                  Add header
+                </Button>
+              </div>
+              {headers.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No custom headers added. Supports static values or{' '}
+                  <code className="font-mono text-[11px]">{'{{param}}'}</code> placeholders.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {headers.map((row, index) => (
+                    <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                      <Input
+                        aria-label="Header name"
+                        placeholder="Header name (e.g. x-api-key)"
+                        value={row.key}
+                        onChange={(event) =>
+                          setHeaders((curr) =>
+                            curr.map((item, i) =>
+                              i === index ? { ...item, key: event.target.value } : item,
+                            ),
+                          )
+                        }
+                      />
+                      <Input
+                        aria-label="Header value"
+                        placeholder="Value (e.g. {{api_token}})"
+                        value={row.value}
+                        onChange={(event) =>
+                          setHeaders((curr) =>
+                            curr.map((item, i) =>
+                              i === index ? { ...item, value: event.target.value } : item,
+                            ),
+                          )
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Remove header"
+                        onClick={() => setHeaders((curr) => curr.filter((_, i) => i !== index))}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {method !== 'GET' ? (
@@ -336,11 +500,11 @@ export function ToolsPage() {
             ) : null}
 
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
+              <Button type="button" variant="outline" onClick={closeForm} disabled={isSaving}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'Saving…' : 'Save tool'}
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? 'Saving…' : editingToolId ? 'Update tool' : 'Save tool'}
               </Button>
             </div>
           </form>
@@ -391,15 +555,31 @@ export function ToolsPage() {
                   </td>
                   <td className="px-5 py-4 text-muted-foreground">{tool.description}</td>
                   <td className="px-5 py-4 text-right">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${tool.name}`}
-                      onClick={() => void deleteMutation.mutateAsync(tool.id)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Edit ${tool.name}`}
+                        onClick={() => openEditForm(tool)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${tool.name}`}
+                        onClick={async () => {
+                          await deleteMutation.mutateAsync(tool.id)
+                          if (editingToolId === tool.id) {
+                            closeForm()
+                          }
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))

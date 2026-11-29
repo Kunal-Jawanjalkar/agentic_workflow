@@ -12,15 +12,18 @@ class TestableLlmNodeExecutor extends LlmNodeExecutor {
   lastProvider?: string
   lastModelName?: string
   lastApiKey?: string
+  lastOptions?: { baseURL?: string }
 
-  protected override createChatModel(
+  protected override async createChatModel(
     provider: string,
     model: string,
     apiKey: string,
-  ): BaseChatModel {
+    options?: { baseURL?: string },
+  ): Promise<BaseChatModel> {
     this.lastProvider = provider
     this.lastModelName = model
     this.lastApiKey = apiKey
+    this.lastOptions = options
     return this.mockModel
   }
 }

@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input'
 import {
   CREDENTIAL_PROVIDERS,
   providerLabel,
-  type CredentialProvider,
   type CredentialRecord,
 } from '@/features/credentials/api'
 import {
@@ -18,37 +17,40 @@ import {
 import { getMutationErrorMessage } from '@/lib/mutation-error'
 import { cn } from '@/lib/utils'
 
+const CUSTOM_PROVIDER_VALUE = '__custom__'
+
 const providerBadgeStyles: Record<string, string> = {
   openai: 'bg-emerald-500/15 text-emerald-400',
   anthropic: 'bg-amber-500/15 text-amber-400',
   google: 'bg-sky-500/15 text-sky-400',
 }
 
-function normalizeProvider(provider: string): CredentialProvider {
+function findPresetProvider(provider: string): string | null {
   const lower = provider.trim().toLowerCase()
-  if (lower === 'anthropic' || lower === 'google') {
-    return lower
-  }
-  return 'openai'
+  const match = CREDENTIAL_PROVIDERS.find((item) => item.value === lower)
+  return match ? match.value : null
 }
 
 type CredentialFormState = {
   mode: 'create' | 'edit'
   credentialId?: string
   name: string
-  provider: CredentialProvider
+  providerSelect: string
+  customProvider: string
   apiKey: string
 }
 
 const emptyCreateForm: CredentialFormState = {
   mode: 'create',
   name: '',
-  provider: 'openai',
+  providerSelect: 'openai',
+  customProvider: '',
   apiKey: '',
 }
 
 export function CredentialsPage() {
   const providerId = useId()
+  const customProviderId = useId()
   const nameId = useId()
   const apiKeyId = useId()
 
@@ -81,11 +83,13 @@ export function CredentialsPage() {
     updateMutation.reset()
     setValidationError(null)
     setShowApiKey(false)
+    const preset = findPresetProvider(credential.provider)
     setFormState({
       mode: 'edit',
       credentialId: credential.id,
       name: credential.name,
-      provider: normalizeProvider(credential.provider),
+      providerSelect: preset ?? CUSTOM_PROVIDER_VALUE,
+      customProvider: preset ? '' : credential.provider,
       apiKey: '',
     })
   }
@@ -104,7 +108,19 @@ export function CredentialsPage() {
 
     const trimmedName = formState.name.trim()
     const trimmedKey = formState.apiKey.trim()
+    const resolvedProvider =
+      formState.providerSelect === CUSTOM_PROVIDER_VALUE
+        ? formState.customProvider.trim()
+        : formState.providerSelect
 
+    if (!resolvedProvider) {
+      setValidationError('Provider name is required.')
+      return
+    }
+    if (resolvedProvider.length > 100) {
+      setValidationError('Provider name must be 100 characters or fewer.')
+      return
+    }
     if (!trimmedName) {
       setValidationError('Credential name is required.')
       return
@@ -124,14 +140,14 @@ export function CredentialsPage() {
       if (formState.mode === 'create') {
         await createMutation.mutateAsync({
           name: trimmedName,
-          provider: formState.provider,
+          provider: resolvedProvider,
           apiKey: trimmedKey,
         })
       } else if (formState.credentialId) {
         await updateMutation.mutateAsync({
           credentialId: formState.credentialId,
           name: trimmedName,
-          provider: formState.provider,
+          provider: resolvedProvider,
           ...(trimmedKey ? { apiKey: trimmedKey } : {}),
         })
       }
@@ -156,7 +172,7 @@ export function CredentialsPage() {
   }
 
   const selectedProviderMeta = formState
-    ? CREDENTIAL_PROVIDERS.find((item) => item.value === formState.provider)
+    ? CREDENTIAL_PROVIDERS.find((item) => item.value === formState.providerSelect)
     : undefined
 
   return (
@@ -165,8 +181,8 @@ export function CredentialsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Credentials</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Store encrypted API keys for OpenAI, Anthropic, and Google. Reference a credential by
-            its name in LLM nodes.
+            Store encrypted API keys for OpenAI, Anthropic, Google, or custom providers. Reference a
+            credential by its name in workflow nodes and custom tools.
           </p>
         </div>
         {!formState ? (
@@ -198,23 +214,42 @@ export function CredentialsPage() {
               </label>
               <select
                 id={providerId}
-                value={formState.provider}
+                value={formState.providerSelect}
                 disabled={isSaving}
                 onChange={(event) =>
                   setFormState((current) =>
-                    current
-                      ? { ...current, provider: event.target.value as CredentialProvider }
-                      : current,
+                    current ? { ...current, providerSelect: event.target.value } : current,
                   )
                 }
-                className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30"
+                className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground dark:bg-input/30"
               >
                 {CREDENTIAL_PROVIDERS.map((provider) => (
                   <option key={provider.value} value={provider.value}>
                     {provider.label}
                   </option>
                 ))}
+                <option value={CUSTOM_PROVIDER_VALUE}>Custom provider…</option>
               </select>
+              {formState.providerSelect === CUSTOM_PROVIDER_VALUE ? (
+                <div className="pt-1">
+                  <label htmlFor={customProviderId} className="sr-only">
+                    Custom provider name
+                  </label>
+                  <Input
+                    id={customProviderId}
+                    aria-label="Custom provider name"
+                    value={formState.customProvider}
+                    disabled={isSaving}
+                    maxLength={100}
+                    placeholder="e.g. github, stripe, slack"
+                    onChange={(event) =>
+                      setFormState((current) =>
+                        current ? { ...current, customProvider: event.target.value } : current,
+                      )
+                    }
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">

@@ -124,4 +124,50 @@ describe('CredentialsPage', () => {
       expect(credentialsApi.deleteCredential).toHaveBeenCalledWith('cred-1')
     })
   })
+
+  it('allows adding and editing a custom provider when not in preset options', async () => {
+    const user = userEvent.setup()
+    vi.mocked(credentialsApi.listCredentials)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        {
+          id: 'cred-custom',
+          name: 'GitHub PAT',
+          provider: 'github',
+          created_at: '2026-11-29T10:00:00.000Z',
+        },
+      ])
+    vi.mocked(credentialsApi.createCredential).mockResolvedValue({
+      id: 'cred-custom',
+      name: 'GitHub PAT',
+      provider: 'github',
+      created_at: '2026-11-29T10:00:00.000Z',
+    })
+
+    render(<CredentialsPage />, { wrapper: createQueryWrapper() })
+
+    await screen.findByText('No credentials yet')
+    await user.click(screen.getByRole('button', { name: /Add credential/i }))
+
+    const providerSelect = screen.getByLabelText('Provider')
+    await user.selectOptions(providerSelect, '__custom__')
+
+    const customInput = screen.getByLabelText('Custom provider name')
+    await user.type(customInput, 'github')
+    await user.type(screen.getByLabelText('Credential name'), 'GitHub PAT')
+    await user.type(screen.getByLabelText('API key'), 'ghp_secret')
+    await user.click(screen.getByRole('button', { name: 'Save credential' }))
+
+    await waitFor(() => {
+      expect(credentialsApi.createCredential).toHaveBeenCalledWith({
+        name: 'GitHub PAT',
+        provider: 'github',
+        apiKey: 'ghp_secret',
+      })
+    })
+
+    expect(await screen.findByText('github')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit GitHub PAT' }))
+    expect(screen.getByLabelText('Custom provider name')).toHaveValue('github')
+  })
 })

@@ -186,4 +186,29 @@ describe('LlmConfigFields', () => {
     await user.click(screen.getByRole('button', { name: '{{ trigger.body }}' }))
     expect(onPatch).toHaveBeenCalledWith({ prompt: 'Reply to: {{ trigger.body }}' })
   })
+
+  it('allows entering a custom model name in LLM node config', async () => {
+    const user = userEvent.setup()
+    const onPatch = vi.fn()
+
+    renderWithProviders(
+      <LlmConfigFields
+        nodeId="llm-2"
+        config={{
+          credential_label: 'OpenAI Key',
+          model: '',
+          prompt: '',
+          structured_output: false,
+        }}
+        nodes={sampleNodes}
+        edges={sampleEdges}
+        onPatch={onPatch}
+      />,
+    )
+
+    await user.selectOptions(await screen.findByLabelText('Model'), '__custom__')
+    const customInput = screen.getByLabelText('Custom model name')
+    await user.type(customInput, 'o')
+    expect(onPatch).toHaveBeenCalledWith({ model: 'o' })
+  })
 })

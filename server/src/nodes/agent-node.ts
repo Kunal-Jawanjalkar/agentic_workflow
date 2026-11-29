@@ -24,12 +24,15 @@ import {
   AgentToolsService,
 } from './agent-tools.service'
 import {
+  ChatModelOptions,
   createLangChainChatModel,
   extractApiKey,
+  extractBaseUrl,
   extractMessageText,
   interpolatePrompt,
   isPlainObject,
   parseJsonResponse,
+  parseOptionalBaseUrl,
 } from './llm-shared'
 import {
   NodeExecutionContext,
@@ -45,6 +48,7 @@ export const DEFAULT_RAG_TOP_K = 4
 export interface AgentNodeConfig {
   credential_label: string
   model: string
+  base_url?: string
   system_prompt: string
   prompt: string
   tools: AgentToolId[]
@@ -82,6 +86,7 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
       properties: {
         credential_label: { type: 'string', default: '' },
         model: { type: 'string', default: 'gemini-3.5-flash' },
+        base_url: { type: 'string', default: '' },
         system_prompt: { type: 'string', default: '' },
         prompt: { type: 'string', default: '' },
         tools: {
@@ -117,6 +122,7 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
 
     const credentialLabel =
       typeof config.credential_label === 'string' ? config.credential_label.trim() : ''
+    const baseUrl = parseOptionalBaseUrl(config.base_url, 'Agent')
     const systemPrompt = typeof config.system_prompt === 'string' ? config.system_prompt : ''
     const prompt = typeof config.prompt === 'string' ? config.prompt : ''
     const tools = this.agentTools.validateToolIds(config.tools)
@@ -174,6 +180,7 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
     return {
       credential_label: credentialLabel,
       model: config.model.trim(),
+      ...(baseUrl ? { base_url: baseUrl } : {}),
       system_prompt: systemPrompt,
       prompt,
       tools,
@@ -188,8 +195,13 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
     }
   }
 
-  protected createChatModel(provider: string, model: string, apiKey: string): BaseChatModel {
-    return createLangChainChatModel(provider, model, apiKey)
+  protected createChatModel(
+    provider: string,
+    model: string,
+    apiKey: string,
+    options?: ChatModelOptions,
+  ): Promise<BaseChatModel> {
+    return createLangChainChatModel(provider, model, apiKey, options)
   }
 
   async execute(config: AgentNodeConfig, ctx: NodeExecutionContext): Promise<NodeExecutionResult> {
@@ -206,7 +218,13 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
       validated.credential_label,
     )
     const apiKey = extractApiKey(credential.secret)
-    const chatModel = this.createChatModel(credential.provider, validated.model, apiKey)
+    const baseURL = validated.base_url ?? extractBaseUrl(credential.secret)
+    const chatModel = await this.createChatModel(
+      credential.provider,
+      validated.model,
+      apiKey,
+      baseURL ? { baseURL } : undefined,
+    )
 
     const input = isPlainObject(ctx.input) ? ctx.input : {}
     const renderedSystem = interpolatePrompt(validated.system_prompt, input).trim()

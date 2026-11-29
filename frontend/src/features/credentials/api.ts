@@ -6,7 +6,7 @@ export const CREDENTIAL_PROVIDERS = [
   { value: 'google', label: 'Google (Gemini)', placeholder: 'AIza...' },
 ] as const
 
-export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number]['value']
+export type CredentialProvider = string
 
 export type CredentialRecord = {
   id: string
@@ -53,7 +53,7 @@ export function createCredential(input: CreateCredentialInput): Promise<Credenti
     method: 'POST',
     body: JSON.stringify({
       name: input.name.trim(),
-      provider: input.provider,
+      provider: input.provider.trim(),
       secret: { apiKey: input.apiKey.trim() },
     }),
   })
@@ -70,7 +70,7 @@ export function updateCredential(input: UpdateCredentialInput): Promise<Credenti
     payload.name = input.name.trim()
   }
   if (input.provider !== undefined) {
-    payload.provider = input.provider
+    payload.provider = input.provider.trim()
   }
   if (input.apiKey !== undefined && input.apiKey.trim().length > 0) {
     payload.secret = { apiKey: input.apiKey.trim() }

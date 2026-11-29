@@ -5,7 +5,9 @@ import {
   customToolQueryKeys,
   deleteCustomTool,
   listCustomTools,
+  updateCustomTool,
   type CreateCustomToolInput,
+  type UpdateCustomToolInput,
 } from '@/features/tools/api'
 
 export function useCustomTools() {
@@ -19,6 +21,17 @@ export function useCreateCustomTool() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreateCustomToolInput) => createCustomTool(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: customToolQueryKeys.list })
+    },
+  })
+}
+
+export function useUpdateCustomTool() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ toolId, input }: { toolId: string; input: UpdateCustomToolInput }) =>
+      updateCustomTool(toolId, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: customToolQueryKeys.list })
     },

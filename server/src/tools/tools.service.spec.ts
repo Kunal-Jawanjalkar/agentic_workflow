@@ -144,4 +144,42 @@ describe('CustomToolsService', () => {
     prisma.customTool.deleteMany.mockResolvedValue({ count: 0 })
     await expect(service.deleteForOwner('user-1', 'missing')).rejects.toThrow(HttpDetailException)
   })
+
+  it('updates an existing custom tool and validates updated URL template', async () => {
+    const now = new Date('2026-11-29T10:00:00.000Z')
+    prisma.customTool.findFirst.mockResolvedValue({
+      id: 'tool-1',
+      owner_id: 'user-1',
+      name: 'lookup_order',
+    })
+    prisma.customTool.update.mockResolvedValue({
+      id: 'tool-1',
+      owner_id: 'user-1',
+      name: 'lookup_order_v2',
+      description: 'Updated description',
+      kind: 'http',
+      input_schema: { type: 'object', properties: {}, additionalProperties: false },
+      config: { url: 'https://api.example.com/v2/orders', method: 'POST' },
+      created_at: now,
+      updated_at: now,
+    })
+
+    const updated = await service.updateForOwner('user-1', 'tool-1', {
+      name: ' lookup_order_v2 ',
+      description: ' Updated description ',
+      config: { url: 'https://api.example.com/v2/orders', method: 'POST' },
+    })
+
+    expect(updated).toMatchObject({
+      id: 'tool-1',
+      name: 'lookup_order_v2',
+      description: 'Updated description',
+    })
+
+    await expect(
+      service.updateForOwner('user-1', 'tool-1', {
+        config: { url: 'http://127.0.0.1:8080/internal', method: 'GET' },
+      }),
+    ).rejects.toThrow(HttpDetailException)
+  })
 })

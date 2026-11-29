@@ -28,6 +28,8 @@ export type CreateCustomToolInput = {
   config: CustomHttpToolConfig
 }
 
+export type UpdateCustomToolInput = Partial<CreateCustomToolInput>
+
 export const customToolQueryKeys = {
   list: ['custom-tools', 'list'] as const,
 }
@@ -39,6 +41,16 @@ export function listCustomTools(): Promise<CustomToolRecord[]> {
 export function createCustomTool(input: CreateCustomToolInput): Promise<CustomToolRecord> {
   return apiRequest<CustomToolRecord>('/api/v1/tools', {
     method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateCustomTool(
+  toolId: string,
+  input: UpdateCustomToolInput,
+): Promise<CustomToolRecord> {
+  return apiRequest<CustomToolRecord>(`/api/v1/tools/${toolId}`, {
+    method: 'PATCH',
     body: JSON.stringify(input),
   })
 }

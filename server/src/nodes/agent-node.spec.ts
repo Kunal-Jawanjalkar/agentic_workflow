@@ -12,7 +12,7 @@ import { NodeExecutionContext } from './node.types'
 class TestableAgentNodeExecutor extends AgentNodeExecutor {
   mockModel!: BaseChatModel
 
-  protected override createChatModel(): BaseChatModel {
+  protected override async createChatModel(): Promise<BaseChatModel> {
     return this.mockModel
   }
 }
