@@ -23,6 +23,8 @@ model User {
   workflows         Workflow[]
   workflow_versions WorkflowVersion[]
   workflow_runs     WorkflowRun[]
+  custom_tools      CustomTool[]
+  knowledge_bases   KnowledgeBase[]
 
   @@map("users")
 }
@@ -137,4 +139,88 @@ model NodeRun {
 
   @@index([run_id, created_at], map: "idx_node_runs_run_id_created_at")
   @@map("node_runs")
+}
+
+model CustomTool {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id     String   @db.Uuid
+  name         String
+  description  String
+  kind         String   @default("http")
+  input_schema Json     @default("{}")
+  config       Json     @default("{}")
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  owner User @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+
+  @@unique([owner_id, name], map: "uq_custom_tools_owner_id_name")
+  @@map("custom_tools")
+}
+
+model KnowledgeBase {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id         String   @db.Uuid
+  name             String
+  description      String?
+  credential_label String
+  embedding_model  String   @default("text-embedding-3-small")
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  owner     User                @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  documents KnowledgeDocument[]
+  chunks    KnowledgeChunk[]
+
+  @@unique([owner_id, name], map: "uq_knowledge_bases_owner_id_name")
+  @@map("knowledge_bases")
+}
+
+model KnowledgeDocument {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  knowledge_base_id String   @db.Uuid
+  title             String
+  source_type       String   @default("text")
+  source_uri        String?
+  content           String
+  status            String   @default("indexing")
+  error             String?
+  chunk_count       Int      @default(0)
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  knowledge_base KnowledgeBase    @relation(fields: [knowledge_base_id], references: [id], onDelete: Cascade)
+  chunks         KnowledgeChunk[]
+
+  @@index([knowledge_base_id, created_at(sort: Desc)], map: "idx_knowledge_documents_kb_created")
+  @@map("knowledge_documents")
+}
+
+model KnowledgeChunk {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  knowledge_base_id String   @db.Uuid
+  document_id       String   @db.Uuid
+  chunk_index       Int
+  content           String
+  embedding         Float[]
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  knowledge_base KnowledgeBase     @relation(fields: [knowledge_base_id], references: [id], onDelete: Cascade)
+  document       KnowledgeDocument @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
+  @@index([knowledge_base_id], map: "idx_knowledge_chunks_kb_id")
+  @@map("knowledge_chunks")
+}
+
+model AgentMemoryMessage {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id    String   @db.Uuid
+  workflow_id String   @db.Uuid
+  node_id     String
+  session_id  String
+  role        String
+  content     String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([owner_id, workflow_id, session_id, created_at], map: "idx_agent_memory_session")
+  @@map("agent_memory_messages")
 }

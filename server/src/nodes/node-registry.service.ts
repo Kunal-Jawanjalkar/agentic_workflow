@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 
 import { HttpDetailException } from '../common/http-detail.exception'
 
+import { AgentNodeExecutor } from './agent-node'
 import { LlmNodeExecutor } from './llm-node'
 import { NODE_TYPE_DESCRIPTORS } from './node-type-descriptors'
 import { NodeExecutor, NodeTypeDescriptor } from './node.types'
@@ -19,8 +20,9 @@ export class NodeRegistryService {
   constructor(
     triggerNode: TriggerNodeExecutor,
     llmNode: LlmNodeExecutor,
+    agentNode: AgentNodeExecutor,
   ) {
-    const registered: NodeExecutor<unknown>[] = [triggerNode, llmNode]
+    const registered: NodeExecutor<unknown>[] = [triggerNode, llmNode, agentNode]
 
     for (const executor of registered) {
       const { type, version } = executor.descriptor

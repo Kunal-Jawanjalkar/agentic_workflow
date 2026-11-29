@@ -136,7 +136,7 @@ export function buildUpstreamPromptVariables(
       continue
     }
 
-    if (data.type === 'llm') {
+    if (data.type === 'llm' || data.type === 'agent') {
       options.push({
         label: `${data.label} text`,
         token: isDirectParent ? '{{ text }}' : `{{ nodes.${node.id}.text }}`,
@@ -180,4 +180,50 @@ export function modelOptionsForCredential(
     { group: 'Anthropic', options: MODELS_BY_PROVIDER.anthropic },
     { group: 'Google (Gemini)', options: MODELS_BY_PROVIDER.google },
   ]
+}
+
+export type AgentToolOption = {
+  id: string
+  label: string
+  description: string
+}
+
+export const DEFAULT_AGENT_TOOLS: AgentToolOption[] = [
+  {
+    id: 'get_current_time',
+    label: 'Current Time',
+    description: 'Read current date/time in UTC or an IANA timezone.',
+  },
+  {
+    id: 'calculator',
+    label: 'Calculator',
+    description: 'Safely evaluate arithmetic math expressions.',
+  },
+  {
+    id: 'http_request',
+    label: 'HTTP Request',
+    description: 'Fetch public HTTP GET/POST endpoints.',
+  },
+]
+
+export function listAgentToolOptions(configSchema: Record<string, unknown>): AgentToolOption[] {
+  const properties = configSchema.properties as
+    | { tools?: { items?: { enum?: unknown } } }
+    | undefined
+  const schemaEnum = properties?.tools?.items?.enum
+  if (!Array.isArray(schemaEnum) || schemaEnum.length === 0) {
+    return DEFAULT_AGENT_TOOLS
+  }
+
+  const byId = new Map(DEFAULT_AGENT_TOOLS.map((tool) => [tool.id, tool]))
+  return schemaEnum
+    .filter((item): item is string => typeof item === 'string' && item.length > 0)
+    .map(
+      (id) =>
+        byId.get(id) ?? {
+          id,
+          label: id,
+          description: 'Built-in agent tool',
+        },
+    )
 }

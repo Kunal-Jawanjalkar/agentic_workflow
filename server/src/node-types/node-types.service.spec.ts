@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing'
 
 import { CredentialsService } from '../credentials/credentials.service'
+import { AgentNodeExecutor } from '../nodes/agent-node'
+import { AgentToolsService } from '../nodes/agent-tools.service'
 import { LlmNodeExecutor } from '../nodes/llm-node'
 import { NodeRegistryService } from '../nodes/node-registry.service'
 import { TriggerNodeExecutor } from '../nodes/trigger-node'
@@ -17,6 +19,8 @@ describe('NodeTypesService', () => {
         NodeRegistryService,
         TriggerNodeExecutor,
         LlmNodeExecutor,
+        AgentToolsService,
+        AgentNodeExecutor,
         { provide: CredentialsService, useValue: {} },
       ],
     }).compile()

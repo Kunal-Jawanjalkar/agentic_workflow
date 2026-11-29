@@ -36,7 +36,16 @@ export type AgentNodeConfig = {
   credential_label: string
   model: string
   system_prompt: string
+  prompt?: string
   tools: string[]
+  custom_tool_ids?: string[]
+  knowledge_base_ids?: string[]
+  rag_top_k?: number
+  memory_enabled?: boolean
+  memory_session_key?: string
+  memory_window?: number
+  max_iterations?: number
+  structured_output?: boolean
 }
 
 export type ConditionNodeConfig = {

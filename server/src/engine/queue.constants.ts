@@ -6,7 +6,7 @@ export const SCHEDULED_TRIGGER_JOB = 'scheduled-trigger'
 
 export const DEFAULT_NODE_JOB_ATTEMPTS = 3
 export const DEFAULT_NODE_BACKOFF_MS = 2000
-export const DEFAULT_WORKER_LOCK_DURATION_MS = 90_000
+export const DEFAULT_WORKER_LOCK_DURATION_MS = 150_000
 
 export interface NodeJobPayload {
   runId: string

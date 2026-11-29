@@ -2,11 +2,13 @@ import { Trash2 } from 'lucide-react'
 import type { Edge, Node } from '@xyflow/react'
 
 import { Button } from '@/components/ui/button'
+import { AgentConfigFields } from '@/features/workflows/builder/AgentConfigFields'
 import { ConfigSchemaFields } from '@/features/workflows/builder/ConfigSchemaFields'
 import { useNodeTypes } from '@/features/workflows/builder/hooks'
 import { LlmConfigFields } from '@/features/workflows/builder/LlmConfigFields'
 import { TriggerConfigFields } from '@/features/workflows/builder/TriggerConfigFields'
 import type {
+  AgentNodeConfig,
   BuilderNodeData,
   LlmNodeConfig,
   TriggerNodeConfig,
@@ -117,7 +119,17 @@ export function NodeInspectorPanel({
             onPatch={(patch) => onUpdateConfig(node.id, patch)}
           />
         ) : null}
-        {nodeType && data.type !== 'trigger' && data.type !== 'llm' ? (
+        {nodeType && data.type === 'agent' ? (
+          <AgentConfigFields
+            nodeId={node.id}
+            configSchema={nodeType.config_schema}
+            config={data.config as AgentNodeConfig}
+            nodes={nodes}
+            edges={edges}
+            onPatch={(patch) => onUpdateConfig(node.id, patch)}
+          />
+        ) : null}
+        {nodeType && data.type !== 'trigger' && data.type !== 'llm' && data.type !== 'agent' ? (
           <ConfigSchemaFields
             configSchema={nodeType.config_schema}
             config={data.config as Record<string, unknown>}

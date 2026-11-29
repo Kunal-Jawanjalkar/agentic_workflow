@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CheckSquare,
   FlaskConical,
   Home,
@@ -6,6 +7,7 @@ import {
   Play,
   Settings,
   Workflow,
+  Wrench,
 } from 'lucide-react'
 import { NavLink, useMatch } from 'react-router-dom'
 
@@ -40,6 +42,8 @@ const mainNav = [
     badge: '3',
   },
   { title: 'Evals', to: '/evals', icon: FlaskConical, end: false },
+  { title: 'Tools', to: '/tools', icon: Wrench, end: false },
+  { title: 'Knowledge', to: '/knowledge', icon: BookOpen, end: false },
   { title: 'Credentials', to: '/credentials', icon: KeyRound, end: false },
 ] as const
 

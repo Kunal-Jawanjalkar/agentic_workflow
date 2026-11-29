@@ -7,10 +7,12 @@ import { AppConfigModule } from './config/config.module'
 import { EnvironmentVariables } from './config/env'
 import { CredentialsModule } from './credentials/credentials.module'
 import { EngineModule } from './engine/engine.module'
+import { KnowledgeModule } from './knowledge/knowledge.module'
 import { NodeTypesModule } from './node-types/node-types.module'
 import { NodesModule } from './nodes/nodes.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { RunsModule } from './runs/runs.module'
+import { CustomToolsModule } from './tools/tools.module'
 import { WorkflowsModule } from './workflows/workflows.module'
 import { AppController } from './app.controller'
 
@@ -33,6 +35,8 @@ import { AppController } from './app.controller'
     }),
     PrismaModule,
     AuthModule,
+    CustomToolsModule,
+    KnowledgeModule,
     NodesModule,
     NodeTypesModule,
     EngineModule,

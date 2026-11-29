@@ -1,22 +1,6 @@
 {
   "node_types": [
     {
-      "type": "agent",
-      "version": 1,
-      "label": "Agent",
-      "category": "ai",
-      "icon": "robot",
-      "outputs": ["default"],
-      "config_schema": {
-        "properties": {
-          "credential_label": { "type": "string", "default": "" },
-          "model": { "type": "string", "default": "gpt-4o-mini" },
-          "system_prompt": { "type": "string", "default": "" },
-          "tools": { "type": "array", "items": { "type": "string" } }
-        }
-      }
-    },
-    {
       "type": "condition",
       "version": 1,
       "label": "Condition",

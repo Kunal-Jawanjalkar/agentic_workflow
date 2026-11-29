@@ -9,8 +9,10 @@ import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { HomePage } from '@/features/home/HomePage'
 import { CredentialsPage } from '@/features/credentials/CredentialsPage'
+import { KnowledgePage } from '@/features/knowledge/KnowledgePage'
 import { RunsPage } from '@/features/runs/RunsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { ToolsPage } from '@/features/tools/ToolsPage'
 
 function App() {
   return (
@@ -30,6 +32,8 @@ function App() {
           <Route path="runs" element={<RunsPage />} />
           <Route path="approvals" element={<PlaceholderPage title="Approvals" />} />
           <Route path="evals" element={<PlaceholderPage title="Evals" />} />
+          <Route path="tools" element={<ToolsPage />} />
+          <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="credentials" element={<CredentialsPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
