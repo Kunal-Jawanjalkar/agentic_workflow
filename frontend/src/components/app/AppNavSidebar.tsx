@@ -41,7 +41,7 @@ const mainNav = [
     end: false,
     badge: '3',
   },
-  { title: 'Evals', to: '/evals', icon: FlaskConical, end: false },
+  // { title: 'Evals', to: '/evals', icon: FlaskConical, end: false },
   { title: 'Tools', to: '/tools', icon: Wrench, end: false },
   { title: 'Knowledge', to: '/knowledge', icon: BookOpen, end: false },
   { title: 'Credentials', to: '/credentials', icon: KeyRound, end: false },

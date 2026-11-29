@@ -91,4 +91,26 @@ describe('WorkflowBuilderHeader', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm unpublish' }))
     expect(onUnpublish).toHaveBeenCalledTimes(1)
   })
+
+  it('renders Runs toggle button when provided and shows active indicator', async () => {
+    const user = userEvent.setup()
+    const onToggleRuns = vi.fn()
+
+    render(
+      <WorkflowBuilderHeader
+        title="Support triage"
+        statusLabel="Draft"
+        statusTone="draft"
+        savedLabel="Saved just now"
+        onToggleRuns={onToggleRuns}
+        runsOpen={false}
+        runsCount={3}
+        hasActiveRun
+      />,
+    )
+
+    expect(screen.getByLabelText('Run in progress')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Runs/i }))
+    expect(onToggleRuns).toHaveBeenCalledTimes(1)
+  })
 })

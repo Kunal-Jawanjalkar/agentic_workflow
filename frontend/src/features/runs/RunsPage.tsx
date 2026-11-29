@@ -1,49 +1,61 @@
 import { useQuery } from '@tanstack/react-query'
+import { Radio } from 'lucide-react'
 import { useState } from 'react'
 
 import { fetchRun, listRuns, type WorkflowRunRecord } from '@/features/runs/api'
+import { RunDetailView } from '@/features/runs/run-ui'
+import {
+  runDetailQueryKey,
+  runListQueryKey,
+  runStatusTone,
+  useRunsStream,
+} from '@/features/runs/use-runs-stream'
 import { cn } from '@/lib/utils'
-
-function statusTone(status: string): string {
-  switch (status) {
-    case 'completed':
-      return 'bg-emerald-500/15 text-emerald-400'
-    case 'failed':
-      return 'bg-destructive/15 text-destructive'
-    case 'running':
-      return 'bg-sky-500/15 text-sky-400'
-    default:
-      return 'bg-amber-500/15 text-amber-400'
-  }
-}
 
 export function RunsPage() {
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
 
+  const streamStatus = useRunsStream({ enabled: true })
+
   const runsQuery = useQuery({
-    queryKey: ['runs', 'list'],
+    queryKey: runListQueryKey(undefined),
     queryFn: () => listRuns(),
-    refetchInterval: 4000,
   })
 
   const activeRunId = selectedRunId ?? runsQuery.data?.[0]?.id ?? null
 
   const detailQuery = useQuery({
-    queryKey: ['runs', 'detail', activeRunId],
+    queryKey: runDetailQueryKey(activeRunId),
     queryFn: () => fetchRun(activeRunId!),
     enabled: Boolean(activeRunId),
-    refetchInterval: 3000,
   })
 
   const runs: WorkflowRunRecord[] = runsQuery.data ?? []
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Runs</h1>
-        <p className="text-sm text-muted-foreground">
-          Workflow executions and per-node outputs.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Runs</h1>
+          <p className="text-sm text-muted-foreground">
+            Workflow executions and per-node outputs updated live.
+          </p>
+        </div>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium',
+            streamStatus === 'live'
+              ? 'bg-emerald-500/15 text-emerald-400'
+              : 'bg-muted text-muted-foreground',
+          )}
+        >
+          <Radio className="size-3.5" />
+          {streamStatus === 'live'
+            ? 'Live (WebSocket)'
+            : streamStatus === 'connecting' || streamStatus === 'reconnecting'
+              ? 'Connecting…'
+              : 'Offline'}
+        </span>
       </div>
 
       {runsQuery.isPending ? (
@@ -73,7 +85,7 @@ export function RunsPage() {
                   <span className="truncate font-medium">
                     {run.workflow_name ?? 'Workflow'}
                   </span>
-                  <span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', statusTone(run.status))}>
+                  <span className={cn('rounded px-1.5 py-0.5 text-xs font-medium', runStatusTone(run.status))}>
                     {run.status}
                   </span>
                 </div>
@@ -89,61 +101,7 @@ export function RunsPage() {
           </div>
 
           <div className="overflow-y-auto rounded-xl border border-border/60 bg-card/30 p-4">
-            {detailQuery.isPending ? (
-              <p className="text-sm text-muted-foreground">Loading run details…</p>
-            ) : detailQuery.data ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
-                  <div>
-                    <h2 className="font-semibold">{detailQuery.data.workflow_name ?? 'Workflow Run'}</h2>
-                    <p className="text-xs text-muted-foreground">
-                      Run ID: {detailQuery.data.id}
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      'rounded px-2 py-0.5 text-xs font-medium',
-                      statusTone(detailQuery.data.status),
-                    )}
-                  >
-                    {detailQuery.data.status}
-                  </span>
-                </div>
-
-                {detailQuery.data.error ? (
-                  <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-                    {detailQuery.data.error}
-                  </div>
-                ) : null}
-
-                <div className="space-y-3">
-                  <h3 className="text-sm font-medium">Node Executions</h3>
-                  {(detailQuery.data.node_runs ?? []).map((nodeRun) => (
-                    <div
-                      key={nodeRun.id}
-                      className="space-y-2 rounded-lg border border-border/60 bg-background/50 p-3 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium">
-                          {nodeRun.node_id} ({nodeRun.node_type})
-                        </span>
-                        <span className={cn('rounded px-1.5 py-0.5 font-medium', statusTone(nodeRun.status))}>
-                          {nodeRun.status}
-                        </span>
-                      </div>
-                      {nodeRun.error ? (
-                        <p className="text-destructive">{nodeRun.error}</p>
-                      ) : null}
-                      {nodeRun.output != null ? (
-                        <pre className="max-h-48 overflow-auto rounded bg-muted/40 p-2 font-mono text-[11px]">
-                          {JSON.stringify(nodeRun.output, null, 2)}
-                        </pre>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+            <RunDetailView run={detailQuery.data} isPending={detailQuery.isPending} />
           </div>
         </div>
       )}

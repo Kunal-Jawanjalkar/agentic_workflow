@@ -1,5 +1,5 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { Check, Pencil, X } from 'lucide-react'
+import { Check, History, Pencil, X } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 
 import { appShellHeaderClassName } from '@/components/app/app-shell-layout'
@@ -16,6 +16,10 @@ type WorkflowBuilderHeaderProps = {
   savedLabel: string
   titleEditable?: boolean
   onTitleChange?: (name: string) => void | Promise<void>
+  onToggleRuns?: () => void
+  runsOpen?: boolean
+  runsCount?: number
+  hasActiveRun?: boolean
   onRunTest?: () => void
   isRunningTest?: boolean
   runTestDisabled?: boolean
@@ -149,6 +153,10 @@ export function WorkflowBuilderHeader({
   savedLabel,
   titleEditable = false,
   onTitleChange,
+  onToggleRuns,
+  runsOpen = false,
+  runsCount = 0,
+  hasActiveRun = false,
   onRunTest,
   isRunningTest = false,
   runTestDisabled = false,
@@ -200,6 +208,29 @@ export function WorkflowBuilderHeader({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {onToggleRuns ? (
+          <Button
+            type="button"
+            variant={runsOpen ? 'secondary' : 'outline'}
+            size="sm"
+            aria-pressed={runsOpen}
+            onClick={onToggleRuns}
+            className="gap-1.5"
+          >
+            <History className="size-3.5" />
+            Runs
+            {hasActiveRun ? (
+              <span
+                aria-label="Run in progress"
+                className="size-2 animate-pulse rounded-full bg-sky-400"
+              />
+            ) : runsCount > 0 ? (
+              <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                {runsCount}
+              </span>
+            ) : null}
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -209,9 +240,9 @@ export function WorkflowBuilderHeader({
         >
           {isRunningTest ? 'Running…' : 'Run test'}
         </Button>
-        <Button type="button" variant="outline" size="sm">
+        {/* <Button type="button" variant="outline" size="sm">
           Run evals
-        </Button>
+        </Button> */}
         <Button
           type="button"
           size="sm"

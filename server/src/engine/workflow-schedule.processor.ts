@@ -1,11 +1,13 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq'
-import { Logger } from '@nestjs/common'
+import { Logger, Optional } from '@nestjs/common'
 import { Job } from 'bullmq'
 
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
 import { ScheduleJobPayload, WORKFLOW_SCHEDULES_QUEUE } from './queue.constants'
+import { RunEventsService } from './run-events.service'
+import { serializeWorkflowRun } from './run-events.types'
 import { findTriggerNode, parseWorkflowGraph } from './workflow-graph.helpers'
 import { WorkflowQueueService } from './workflow-queue.service'
 
@@ -16,6 +18,7 @@ export class WorkflowScheduleProcessor extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly workflowQueue: WorkflowQueueService,
+    @Optional() private readonly runEvents?: RunEventsService,
   ) {
     super()
   }
@@ -78,6 +81,13 @@ export class WorkflowScheduleProcessor extends WorkerHost {
         is_test: false,
         trigger_input: triggerInput as Prisma.InputJsonValue,
       },
+    })
+
+    await this.runEvents?.publish({
+      type: 'run.upserted',
+      ownerId,
+      workflowId: workflow.id,
+      run: serializeWorkflowRun(run, workflow.name),
     })
 
     await this.workflowQueue.enqueueNode({

@@ -4,6 +4,7 @@ import { NodeRegistryService } from '../nodes/node-registry.service'
 import { PrismaService } from '../prisma/prisma.service'
 
 import { NodeJobPayload } from './queue.constants'
+import { RunEventsService } from './run-events.service'
 import { WorkflowNodeProcessor } from './workflow-node.processor'
 import { WorkflowQueueService } from './workflow-queue.service'
 
@@ -203,5 +204,118 @@ describe('WorkflowNodeProcessor', () => {
         data: expect.objectContaining({ status: 'failed', error: 'Model 503' }),
       }),
     )
+  })
+
+  it('publishes live run.upserted and node_run.upserted events when RunEventsService is provided', async () => {
+    const runEvents = { publish: jest.fn().mockResolvedValue(undefined) }
+    const liveProcessor = new WorkflowNodeProcessor(
+      prisma as unknown as PrismaService,
+      nodeRegistry as unknown as NodeRegistryService,
+      workflowQueue as unknown as WorkflowQueueService,
+      runEvents as unknown as RunEventsService,
+    )
+
+    prisma.workflowRun.findUnique.mockResolvedValue({
+      id: 'run-1',
+      workflow_id: 'wf-1',
+      workflow_version_id: 'ver-1',
+      status: 'pending',
+      trigger_type: 'manual',
+      is_test: true,
+      trigger_input: {},
+      started_at: null,
+    })
+    prisma.workflowRun.update
+      .mockResolvedValueOnce({
+        id: 'run-1',
+        workflow_id: 'wf-1',
+        workflow_version_id: 'ver-1',
+        status: 'running',
+        trigger_type: 'manual',
+        is_test: true,
+        trigger_input: {},
+        output: null,
+        error: null,
+        started_at: new Date(),
+        finished_at: null,
+        created_at: new Date(),
+      })
+      .mockResolvedValueOnce({
+        id: 'run-1',
+        workflow_id: 'wf-1',
+        workflow_version_id: 'ver-1',
+        status: 'completed',
+        trigger_type: 'manual',
+        is_test: true,
+        trigger_input: {},
+        output: { done: true },
+        error: null,
+        started_at: new Date(),
+        finished_at: new Date(),
+        created_at: new Date(),
+      })
+    prisma.workflowVersion.findUnique.mockResolvedValue({
+      id: 'ver-1',
+      workflow_id: 'wf-1',
+      graph,
+    })
+    prisma.nodeRun.findMany.mockResolvedValue([])
+    prisma.nodeRun.create.mockResolvedValue({
+      id: 'nr-1',
+      run_id: 'run-1',
+      node_id: 'l1',
+      node_type: 'llm',
+      status: 'running',
+      input: {},
+      output: null,
+      error: null,
+      attempt: 1,
+      started_at: new Date(),
+      finished_at: null,
+      created_at: new Date(),
+    })
+    prisma.nodeRun.update.mockResolvedValue({
+      id: 'nr-1',
+      run_id: 'run-1',
+      node_id: 'l1',
+      node_type: 'llm',
+      status: 'completed',
+      input: {},
+      output: { done: true },
+      error: null,
+      attempt: 1,
+      started_at: new Date(),
+      finished_at: new Date(),
+      created_at: new Date(),
+    })
+    prisma.nodeRun.count.mockResolvedValue(0)
+    nodeRegistry.getExecutorOrThrow.mockReturnValue({
+      execute: jest.fn().mockResolvedValue({
+        output: { done: true },
+        outputHandle: 'default',
+        status: 'completed',
+      }),
+    })
+
+    await liveProcessor.process({
+      data: {
+        runId: 'run-1',
+        ownerId: 'user-1',
+        workflowId: 'wf-1',
+        workflowVersionId: 'ver-1',
+        nodeId: 'l1',
+      },
+      attemptsMade: 0,
+    } as unknown as Job<NodeJobPayload>)
+
+    const types = runEvents.publish.mock.calls.map(
+      (call) => (call[0] as { type: string }).type,
+    )
+    expect(types).toEqual([
+      'run.upserted',
+      'node_run.upserted',
+      'node_run.upserted',
+      'run.upserted',
+    ])
   })
 })

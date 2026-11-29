@@ -25,6 +25,7 @@ model User {
   workflow_runs     WorkflowRun[]
   custom_tools      CustomTool[]
   knowledge_bases   KnowledgeBase[]
+  approval_requests ApprovalRequest[]
 
   @@map("users")
 }
@@ -59,6 +60,7 @@ model Workflow {
   versions        WorkflowVersion[] @relation("WorkflowVersions")
   triggers        Trigger[]
   runs            WorkflowRun[]
+  approval_requests ApprovalRequest[]
 
   @@map("workflows")
 }
@@ -115,6 +117,7 @@ model WorkflowRun {
   workflow_version WorkflowVersion @relation(fields: [workflow_version_id], references: [id], onDelete: Cascade)
   owner            User            @relation(fields: [owner_id], references: [id], onDelete: Cascade)
   node_runs        NodeRun[]
+  approval_requests ApprovalRequest[]
 
   @@index([workflow_id, created_at(sort: Desc)], map: "idx_workflow_runs_workflow_id_created_at")
   @@index([owner_id, created_at(sort: Desc)], map: "idx_workflow_runs_owner_id_created_at")
@@ -135,7 +138,8 @@ model NodeRun {
   finished_at DateTime? @db.Timestamptz(6)
   created_at  DateTime  @default(now()) @db.Timestamptz(6)
 
-  run WorkflowRun @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  run              WorkflowRun      @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  approval_request ApprovalRequest?
 
   @@index([run_id, created_at], map: "idx_node_runs_run_id_created_at")
   @@map("node_runs")
@@ -223,4 +227,31 @@ model AgentMemoryMessage {
 
   @@index([owner_id, workflow_id, session_id, created_at], map: "idx_agent_memory_session")
   @@map("agent_memory_messages")
+}
+
+model ApprovalRequest {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id            String    @db.Uuid
+  workflow_id         String    @db.Uuid
+  workflow_version_id String    @db.Uuid
+  run_id              String    @db.Uuid
+  node_run_id         String    @unique @db.Uuid
+  node_id             String
+  message             String
+  assignee            String?
+  status              String    @default("pending")
+  decision_comment    String?
+  decided_by          String?
+  payload             Json      @default("{}")
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  decided_at          DateTime? @db.Timestamptz(6)
+
+  owner    User        @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  workflow Workflow    @relation(fields: [workflow_id], references: [id], onDelete: Cascade)
+  run      WorkflowRun @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  node_run NodeRun     @relation(fields: [node_run_id], references: [id], onDelete: Cascade)
+
+  @@index([owner_id, status, created_at(sort: Desc)], map: "idx_approval_requests_owner_status")
+  @@index([run_id], map: "idx_approval_requests_run_id")
+  @@map("approval_requests")
 }

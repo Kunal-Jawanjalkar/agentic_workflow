@@ -1,7 +1,9 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable, Optional } from '@nestjs/common'
 import { timingSafeEqual } from 'node:crypto'
 
 import { HttpDetailException } from '../common/http-detail.exception'
+import { RunEventsService } from '../engine/run-events.service'
+import { serializeNodeRun, serializeWorkflowRun } from '../engine/run-events.types'
 import {
   findTriggerNode,
   parseWorkflowGraph,
@@ -35,6 +37,7 @@ export class RunsService {
     private readonly prisma: PrismaService,
     private readonly triggerNode: TriggerNodeExecutor,
     private readonly workflowQueue: WorkflowQueueService,
+    @Optional() private readonly runEvents?: RunEventsService,
   ) {}
 
   private extractTrigger(graph: WorkflowGraphPayload): {
@@ -75,6 +78,7 @@ export class RunsService {
 
   private async enqueueRun(params: {
     workflowId: string
+    workflowName?: string
     workflowVersionId: string
     ownerId: string
     triggerType: string
@@ -94,6 +98,14 @@ export class RunsService {
       },
     })
 
+    const serializedPending = serializeWorkflowRun(run, params.workflowName)
+    await this.runEvents?.publish({
+      type: 'run.upserted',
+      ownerId: params.ownerId,
+      workflowId: params.workflowId,
+      run: serializedPending,
+    })
+
     try {
       await this.workflowQueue.enqueueNode({
         runId: run.id,
@@ -102,10 +114,10 @@ export class RunsService {
         workflowVersionId: params.workflowVersionId,
         nodeId: params.triggerNodeId,
       })
-      return this.serializeRun(run)
+      return serializedPending
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await this.prisma.workflowRun.update({
+      const failedRun = await this.prisma.workflowRun.update({
         where: { id: run.id },
         data: {
           status: 'failed',
@@ -113,6 +125,14 @@ export class RunsService {
           finished_at: new Date(),
         },
       })
+      if (this.runEvents && failedRun?.id) {
+        await this.runEvents.publish({
+          type: 'run.upserted',
+          ownerId: params.ownerId,
+          workflowId: params.workflowId,
+          run: serializeWorkflowRun(failedRun, params.workflowName),
+        })
+      }
       throw new HttpDetailException(
         HttpStatus.SERVICE_UNAVAILABLE,
         `Could not enqueue workflow run: ${message}`,
@@ -133,6 +153,7 @@ export class RunsService {
     if (testMode) {
       return this.enqueueRun({
         workflowId: workflow.id,
+        workflowName: workflow.name,
         workflowVersionId: version.id,
         ownerId,
         triggerType: triggerNode.config.trigger_type,
@@ -159,6 +180,7 @@ export class RunsService {
 
     return this.enqueueRun({
       workflowId: workflow.id,
+      workflowName: workflow.name,
       workflowVersionId: version.id,
       ownerId,
       triggerType: publishedTrigger.type,
@@ -221,6 +243,7 @@ export class RunsService {
 
     return this.enqueueRun({
       workflowId: workflow.id,
+      workflowName: workflow.name,
       workflowVersionId: version.id,
       ownerId: workflow.owner_id,
       triggerType: 'webhook',
@@ -290,8 +313,7 @@ export class RunsService {
 
     return {
       runs: runs.map((run) => ({
-        ...this.serializeRun(run),
-        workflow_name: run.workflow.name,
+        ...serializeWorkflowRun(run, run.workflow.name),
         node_run_count: run._count.node_runs,
       })),
     }
@@ -310,52 +332,8 @@ export class RunsService {
     }
 
     return {
-      ...this.serializeRun(run),
-      workflow_name: run.workflow.name,
-      node_runs: run.node_runs.map((nodeRun) => ({
-        id: nodeRun.id,
-        run_id: nodeRun.run_id,
-        node_id: nodeRun.node_id,
-        node_type: nodeRun.node_type,
-        status: nodeRun.status,
-        input: nodeRun.input,
-        output: nodeRun.output,
-        error: nodeRun.error,
-        attempt: nodeRun.attempt,
-        started_at: nodeRun.started_at?.toISOString() ?? null,
-        finished_at: nodeRun.finished_at?.toISOString() ?? null,
-        created_at: nodeRun.created_at.toISOString(),
-      })),
-    }
-  }
-
-  private serializeRun(run: {
-    id: string
-    workflow_id: string
-    workflow_version_id: string
-    status: string
-    trigger_type: string
-    is_test: boolean
-    trigger_input: Prisma.JsonValue
-    output: Prisma.JsonValue | null
-    error: string | null
-    started_at: Date | null
-    finished_at: Date | null
-    created_at: Date
-  }) {
-    return {
-      id: run.id,
-      workflow_id: run.workflow_id,
-      workflow_version_id: run.workflow_version_id,
-      status: run.status,
-      trigger_type: run.trigger_type,
-      is_test: run.is_test,
-      trigger_input: run.trigger_input,
-      output: run.output,
-      error: run.error,
-      started_at: run.started_at?.toISOString() ?? null,
-      finished_at: run.finished_at?.toISOString() ?? null,
-      created_at: run.created_at.toISOString(),
+      ...serializeWorkflowRun(run, run.workflow.name),
+      node_runs: run.node_runs.map((nodeRun) => serializeNodeRun(nodeRun)),
     }
   }
 }

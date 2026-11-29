@@ -1,5 +1,5 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
-import { Logger } from '@nestjs/common'
+import { Logger, Optional } from '@nestjs/common'
 import { Job } from 'bullmq'
 
 import { Prisma } from '../generated/prisma/client'
@@ -11,6 +11,8 @@ import {
   NodeJobPayload,
   WORKFLOW_NODES_QUEUE,
 } from './queue.constants'
+import { RunEventsService } from './run-events.service'
+import { serializeNodeRun, serializeWorkflowRun } from './run-events.types'
 import {
   areIncomingParentsCompleted,
   buildNodeExecutionInput,
@@ -34,8 +36,42 @@ export class WorkflowNodeProcessor extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly nodeRegistry: NodeRegistryService,
     private readonly workflowQueue: WorkflowQueueService,
+    @Optional() private readonly runEvents?: RunEventsService,
   ) {
     super()
+  }
+
+  private async emitRunUpdated(
+    ownerId: string,
+    workflowId: string,
+    updatedRun: Parameters<typeof serializeWorkflowRun>[0] | null | undefined,
+  ): Promise<void> {
+    if (!this.runEvents || !updatedRun?.id) {
+      return
+    }
+    await this.runEvents.publish({
+      type: 'run.upserted',
+      ownerId,
+      workflowId,
+      run: serializeWorkflowRun(updatedRun),
+    })
+  }
+
+  private async emitNodeRunUpdated(
+    ownerId: string,
+    workflowId: string,
+    nodeRun: Parameters<typeof serializeNodeRun>[0] | null | undefined,
+  ): Promise<void> {
+    if (!this.runEvents || !nodeRun?.id) {
+      return
+    }
+    await this.runEvents.publish({
+      type: 'node_run.upserted',
+      ownerId,
+      workflowId,
+      runId: nodeRun.run_id,
+      nodeRun: serializeNodeRun(nodeRun),
+    })
   }
 
   async process(job: Job<NodeJobPayload>): Promise<Record<string, unknown>> {
@@ -47,13 +83,14 @@ export class WorkflowNodeProcessor extends WorkerHost {
     }
 
     if (run.status === 'pending') {
-      await this.prisma.workflowRun.update({
+      const updatedRun = await this.prisma.workflowRun.update({
         where: { id: runId },
         data: {
           status: 'running',
           started_at: run.started_at ?? new Date(),
         },
       })
+      await this.emitRunUpdated(ownerId, workflowId, updatedRun)
     }
 
     const version = await this.prisma.workflowVersion.findUnique({
@@ -103,6 +140,7 @@ export class WorkflowNodeProcessor extends WorkerHost {
         started_at: new Date(),
       },
     })
+    await this.emitNodeRunUpdated(ownerId, workflowId, nodeRun)
 
     try {
       const executor = this.nodeRegistry.getExecutorOrThrow(
@@ -121,7 +159,7 @@ export class WorkflowNodeProcessor extends WorkerHost {
         input: nodeInput,
       })
 
-      await this.prisma.nodeRun.update({
+      const completedNodeRun = await this.prisma.nodeRun.update({
         where: { id: nodeRun.id },
         data: {
           status: result.status === 'waiting_approval' ? 'waiting_approval' : 'completed',
@@ -129,12 +167,14 @@ export class WorkflowNodeProcessor extends WorkerHost {
           finished_at: new Date(),
         },
       })
+      await this.emitNodeRunUpdated(ownerId, workflowId, completedNodeRun)
 
       if (result.status === 'waiting_approval') {
-        await this.prisma.workflowRun.update({
+        const waitingRun = await this.prisma.workflowRun.update({
           where: { id: runId },
           data: { status: 'waiting_approval' },
         })
+        await this.emitRunUpdated(ownerId, workflowId, waitingRun)
         return result.output
       }
 
@@ -173,7 +213,7 @@ export class WorkflowNodeProcessor extends WorkerHost {
           },
         })
         if (activeCount === 0) {
-          await this.prisma.workflowRun.update({
+          const completedRun = await this.prisma.workflowRun.update({
             where: { id: runId },
             data: {
               status: 'completed',
@@ -181,13 +221,14 @@ export class WorkflowNodeProcessor extends WorkerHost {
               finished_at: new Date(),
             },
           })
+          await this.emitRunUpdated(ownerId, workflowId, completedRun)
         }
       }
 
       return result.output
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await this.prisma.nodeRun.update({
+      const failedNodeRun = await this.prisma.nodeRun.update({
         where: { id: nodeRun.id },
         data: {
           status: 'failed',
@@ -195,6 +236,7 @@ export class WorkflowNodeProcessor extends WorkerHost {
           finished_at: new Date(),
         },
       })
+      await this.emitNodeRunUpdated(ownerId, workflowId, failedNodeRun)
       throw error
     }
   }
@@ -214,7 +256,7 @@ export class WorkflowNodeProcessor extends WorkerHost {
     )
 
     try {
-      await this.prisma.workflowRun.update({
+      const failedRun = await this.prisma.workflowRun.update({
         where: { id: job.data.runId },
         data: {
           status: 'failed',
@@ -222,6 +264,7 @@ export class WorkflowNodeProcessor extends WorkerHost {
           finished_at: new Date(),
         },
       })
+      await this.emitRunUpdated(job.data.ownerId, job.data.workflowId, failedRun)
     } catch {
       // Ignore if the run record was deleted before final failure handling.
     }

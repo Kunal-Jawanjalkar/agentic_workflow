@@ -6,10 +6,11 @@ import { NodesModule } from '../nodes/nodes.module'
 
 import { RunsController } from './runs.controller'
 import { RunsService } from './runs.service'
+import { RunsWebSocketService } from './runs-ws.service'
 
 @Module({
   imports: [AuthModule, EngineModule, NodesModule],
   controllers: [RunsController],
-  providers: [RunsService],
+  providers: [RunsService, RunsWebSocketService],
 })
 export class RunsModule {}

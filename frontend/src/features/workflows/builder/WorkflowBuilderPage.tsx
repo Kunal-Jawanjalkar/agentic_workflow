@@ -1,8 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ReactFlowProvider, useEdgesState, useNodesState, type Node } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
+import {
+  isActiveRunStatus,
+  mergeRunIntoList,
+  runDetailQueryKey,
+  runListQueryKey,
+  useRunsStream,
+} from '@/features/runs/use-runs-stream'
 import { AddNodePanel } from '@/features/workflows/builder/AddNodePanel'
 import {
   appendWorkflowStep,
@@ -17,7 +24,8 @@ import {
 import type { BuilderNodeData, NodeType } from '@/features/workflows/builder/types'
 import { WorkflowBuilderCanvas } from '@/features/workflows/builder/WorkflowBuilderCanvas'
 import { WorkflowBuilderHeader } from '@/features/workflows/builder/WorkflowBuilderHeader'
-import { syncWorkflowSchedule, triggerManualRun } from '@/features/runs/api'
+import { WorkflowRunsDrawer } from '@/features/workflows/builder/WorkflowRunsDrawer'
+import { listRuns, syncWorkflowSchedule, triggerManualRun } from '@/features/runs/api'
 import {
   fetchWorkflow,
   isWorkflowUuid,
@@ -77,6 +85,18 @@ function WorkflowBuilderInner() {
   const [runStatusMessage, setRunStatusMessage] = useState<string | null>(null)
   const [isSyncingSchedule, setIsSyncingSchedule] = useState(false)
   const [scheduleStatus, setScheduleStatus] = useState<string | null>(null)
+  const [runsDrawerOpen, setRunsDrawerOpen] = useState(false)
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
+
+  const streamEnabled = Boolean(persistedId && !useDemoGraph)
+  const streamStatus = useRunsStream({ workflowId: persistedId, enabled: streamEnabled })
+  const workflowRunsQuery = useQuery({
+    queryKey: runListQueryKey(persistedId),
+    queryFn: () => listRuns(persistedId!),
+    enabled: streamEnabled,
+  })
+  const workflowRuns = workflowRunsQuery.data ?? []
+  const hasActiveRun = workflowRuns.some((run) => isActiveRunStatus(run.status))
 
   const { status: saveStatus, lastSavedAt, markHydrated } = useWorkflowAutosave(
     persistedId,
@@ -234,13 +254,23 @@ function WorkflowBuilderInner() {
           ? triggerNode.data.config.default_input
           : {}
       const run = await triggerManualRun(persistedId, defaultInput, true)
+      queryClient.setQueryData(runListQueryKey(persistedId), (prev: typeof workflowRuns | undefined) =>
+        mergeRunIntoList(prev, { ...run, workflow_name: workflowName }),
+      )
+      queryClient.setQueryData(runDetailQueryKey(run.id), {
+        ...run,
+        workflow_name: workflowName,
+        node_runs: run.node_runs ?? [],
+      })
+      setSelectedRunId(run.id)
+      setRunsDrawerOpen(true)
       setRunStatusMessage(`Test run ${run.id.slice(0, 8)} (${run.status})`)
     } catch (error) {
       setRunStatusMessage(error instanceof Error ? error.message : 'Failed to start run')
     } finally {
       setIsRunningTest(false)
     }
-  }, [persistedId, useDemoGraph])
+  }, [persistedId, queryClient, useDemoGraph, workflowName])
 
   const handlePublish = useCallback(async () => {
     if (!persistedId || useDemoGraph) {
@@ -349,6 +379,14 @@ function WorkflowBuilderInner() {
         savedLabel={savedLabel}
         titleEditable={Boolean(persistedId) && !useDemoGraph}
         onTitleChange={onRenameWorkflow}
+        onToggleRuns={
+          persistedId && !useDemoGraph
+            ? () => setRunsDrawerOpen((current) => !current)
+            : undefined
+        }
+        runsOpen={runsDrawerOpen}
+        runsCount={workflowRuns.length}
+        hasActiveRun={hasActiveRun}
         onRunTest={persistedId && !useDemoGraph ? () => void handleRunTest() : undefined}
         isRunningTest={isRunningTest}
         runTestDisabled={!persistedId || useDemoGraph || !workflowHasTrigger(nodes)}
@@ -360,16 +398,32 @@ function WorkflowBuilderInner() {
       />
       <div className="flex min-h-0 flex-1">
         <AddNodePanel hasTrigger={workflowHasTrigger(nodes)} onAddNode={onAddNode} />
-        <div className="relative min-h-0 min-w-0 flex-1">
-          <WorkflowBuilderCanvas
-            nodes={nodes}
-            edges={edges}
-            setEdges={setEdges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            selectedNodeId={selectedNodeId}
-            onSelectNode={setSelectedNodeId}
-          />
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1">
+            <WorkflowBuilderCanvas
+              nodes={nodes}
+              edges={edges}
+              setEdges={setEdges}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+            />
+          </div>
+          {runsDrawerOpen && persistedId && !useDemoGraph ? (
+            <WorkflowRunsDrawer
+              runs={workflowRuns}
+              isRunsLoading={workflowRunsQuery.isPending}
+              isRunsError={workflowRunsQuery.isError}
+              selectedRunId={selectedRunId}
+              onSelectRun={setSelectedRunId}
+              streamStatus={streamStatus}
+              onClose={() => setRunsDrawerOpen(false)}
+              onRunTest={() => void handleRunTest()}
+              isRunningTest={isRunningTest}
+              runTestDisabled={!workflowHasTrigger(nodes)}
+            />
+          ) : null}
         </div>
         <NodeInspectorPanel
           workflowId={persistedId}

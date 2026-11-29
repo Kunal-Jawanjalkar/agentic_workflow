@@ -11,8 +11,10 @@ export interface NodeTypeDescriptor {
 export interface NodeExecutionContext {
   ownerId: string
   workflowId: string
+  workflowVersionId?: string
   executionId: string
   nodeId: string
+  nodeRunId?: string
   input: Record<string, unknown>
 }
 
