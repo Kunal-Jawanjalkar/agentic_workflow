@@ -27,10 +27,19 @@ export type WorkflowRunRecord = {
   output: unknown
   error: string | null
   node_run_count?: number
+  cost_usd?: number
   node_runs?: NodeRunRecord[]
   started_at: string | null
   finished_at: string | null
   created_at: string
+}
+
+export type RunMetricsRecord = {
+  runs_today: number
+  completed_runs: number
+  failed_runs: number
+  success_rate: number | null
+  spend_today_usd: number
 }
 
 export function triggerManualRun(
@@ -60,4 +69,12 @@ export function listRuns(workflowId?: string): Promise<WorkflowRunRecord[]> {
 
 export function fetchRun(runId: string): Promise<WorkflowRunRecord> {
   return apiRequest<WorkflowRunRecord>(`/api/v1/runs/${runId}`)
+}
+
+export function fetchRunMetrics(
+  tzOffsetMinutes = new Date().getTimezoneOffset(),
+): Promise<RunMetricsRecord> {
+  return apiRequest<RunMetricsRecord>(
+    `/api/v1/runs/metrics?tz_offset_minutes=${encodeURIComponent(String(tzOffsetMinutes))}`,
+  )
 }

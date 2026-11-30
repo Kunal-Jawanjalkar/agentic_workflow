@@ -20,6 +20,10 @@ describe('RunsService', () => {
       update: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      count: jest.fn(),
+    },
+    nodeRun: {
+      findMany: jest.fn(),
     },
   }
 
@@ -204,5 +208,86 @@ describe('RunsService', () => {
       timezone: 'UTC',
     })
     expect(result).toEqual({ synced: true, schedule_id: 'wf-schedule-wf-1' })
+  })
+
+  it('aggregates runs today, success rate, and spend today in getMetricsForOwner', async () => {
+    prisma.workflowRun.count
+      .mockResolvedValueOnce(12)
+      .mockResolvedValueOnce(15)
+      .mockResolvedValueOnce(5)
+    prisma.nodeRun.findMany.mockResolvedValue([
+      { output: { usage: { cost_usd: 0.012 } } },
+      { output: { usage: { cost_usd: 0.004 } } },
+      { output: { text: 'no usage field' } },
+    ])
+
+    const metrics = await service.getMetricsForOwner('user-1', -330)
+
+    expect(metrics).toEqual({
+      runs_today: 12,
+      completed_runs: 15,
+      failed_runs: 5,
+      success_rate: 75,
+      spend_today_usd: 0.016,
+    })
+    expect(prisma.workflowRun.count).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: expect.objectContaining({ owner_id: 'user-1' }),
+      }),
+    )
+  })
+
+  it('returns null success_rate when no finished runs exist yet', async () => {
+    prisma.workflowRun.count
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0)
+      .mockResolvedValueOnce(0)
+    prisma.nodeRun.findMany.mockResolvedValue([])
+
+    const metrics = await service.getMetricsForOwner('user-1', 0)
+
+    expect(metrics).toEqual({
+      runs_today: 2,
+      completed_runs: 0,
+      failed_runs: 0,
+      success_rate: null,
+      spend_today_usd: 0,
+    })
+  })
+
+  it('computes per-run cost_usd when listing runs', async () => {
+    prisma.workflowRun.findMany.mockResolvedValue([
+      {
+        id: 'run-1',
+        workflow_id: 'wf-1',
+        workflow_version_id: 'ver-1',
+        status: 'completed',
+        trigger_type: 'manual',
+        is_test: false,
+        trigger_input: {},
+        output: { text: 'done' },
+        error: null,
+        started_at: new Date('2026-11-30T10:00:00.000Z'),
+        finished_at: new Date('2026-11-30T10:00:05.000Z'),
+        created_at: new Date('2026-11-30T10:00:00.000Z'),
+        workflow: { name: 'Support triage' },
+        node_runs: [
+          { output: { usage: { cost_usd: 0.008 } } },
+          { output: { usage: { cost_usd: 0.004 } } },
+        ],
+        _count: { node_runs: 2 },
+      },
+    ])
+
+    const result = await service.listRunsForOwner('user-1')
+
+    expect(result.runs).toHaveLength(1)
+    expect(result.runs[0]).toMatchObject({
+      id: 'run-1',
+      workflow_name: 'Support triage',
+      node_run_count: 2,
+      cost_usd: 0.012,
+    })
   })
 })

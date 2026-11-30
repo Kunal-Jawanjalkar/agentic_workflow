@@ -33,6 +33,7 @@ import {
   isPlainObject,
   parseJsonResponse,
   parseOptionalBaseUrl,
+  summarizeLlmUsage,
 } from './llm-shared'
 import {
   NodeExecutionContext,
@@ -62,11 +63,15 @@ export interface AgentNodeConfig {
   structured_output: boolean
 }
 
+function isAiMessage(msg: BaseMessage | undefined): msg is AIMessage {
+  return Boolean(msg && (msg instanceof AIMessage || msg._getType?.() === 'ai'))
+}
+
 function findLastAiMessage(messages: BaseMessage[]): AIMessage | undefined {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const msg = messages[index]
-    if (msg instanceof AIMessage || msg?._getType?.() === 'ai') {
-      return msg as AIMessage
+    if (isAiMessage(msg)) {
+      return msg
     }
   }
   return undefined
@@ -372,6 +377,10 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
 
     const lastAi = findLastAiMessage(finalState.messages)
     const text = extractMessageText(lastAi?.content)
+    const usage = summarizeLlmUsage(
+      finalState.messages.filter((msg) => isAiMessage(msg)),
+      validated.model,
+    )
 
     let parsed: unknown = null
     if (validated.structured_output) {
@@ -407,6 +416,7 @@ export class AgentNodeExecutor implements NodeExecutor<AgentNodeConfig> {
         ...(sessionId ? { memory_session_id: sessionId, memory_turns_loaded: historyMessages.length / 2 } : {}),
         tools_used: stepTrace.map((step) => step.tool),
         steps: stepTrace,
+        ...(usage ? { usage } : {}),
       },
       outputHandle: 'default',
       status: 'completed',

@@ -294,4 +294,52 @@ describe('AgentNodeExecutor', () => {
       tools_used: [],
     })
   })
+
+  it('accumulates token usage and estimated USD cost across agent loop steps', async () => {
+    credentialsService.getSecretWithProviderForOwner.mockResolvedValue({
+      id: 'cred-1',
+      name: 'OpenAI Key',
+      provider: 'openai',
+      secret: { apiKey: 'sk-test' },
+    })
+
+    const invokeMock = jest
+      .fn()
+      .mockResolvedValueOnce(
+        new AIMessage({
+          content: '',
+          tool_calls: [{ id: 'call-1', name: 'calculator', args: { expression: '2 + 2' } }],
+          usage_metadata: { input_tokens: 1000, output_tokens: 200, total_tokens: 1200 },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new AIMessage({
+          content: 'Result is 4.',
+          usage_metadata: { input_tokens: 1500, output_tokens: 300, total_tokens: 1800 },
+        }),
+      )
+
+    const bindToolsMock = jest.fn().mockReturnValue({ invoke: invokeMock })
+    executor.mockModel = {
+      invoke: invokeMock,
+      bindTools: bindToolsMock,
+    } as unknown as BaseChatModel
+
+    const result = await executor.execute(
+      {
+        ...baseConfig,
+        credential_label: 'OpenAI Key',
+        model: 'gpt-4o-mini',
+        tools: ['calculator'],
+      },
+      baseCtx,
+    )
+
+    expect(result.output.usage).toEqual({
+      input_tokens: 2500,
+      output_tokens: 500,
+      total_tokens: 3000,
+      cost_usd: 0.000675,
+    })
+  })
 })

@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common'
@@ -17,7 +18,7 @@ import { CookieAuthGuard } from '../auth/cookie-auth.guard'
 import { CurrentUser } from '../auth/current-user.decorator'
 import { UserPublicDto } from '../auth/auth.types'
 
-import { TriggerManualRunDto } from './runs.dto'
+import { RunsMetricsQueryDto, TriggerManualRunDto } from './runs.dto'
 import { RunsService } from './runs.service'
 
 @Controller('api/v1')
@@ -62,6 +63,12 @@ export class RunsController {
   @UseGuards(CookieAuthGuard)
   list(@CurrentUser() user: UserPublicDto) {
     return this.runsService.listRunsForOwner(user.id)
+  }
+
+  @Get('runs/metrics')
+  @UseGuards(CookieAuthGuard)
+  metrics(@CurrentUser() user: UserPublicDto, @Query() query: RunsMetricsQueryDto) {
+    return this.runsService.getMetricsForOwner(user.id, query.tz_offset_minutes ?? 0)
   }
 
   @Get('runs/:runId')

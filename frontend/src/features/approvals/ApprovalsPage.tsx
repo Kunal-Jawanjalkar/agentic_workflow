@@ -1,6 +1,6 @@
 import { Check, CheckSquare, ExternalLink, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -31,8 +31,9 @@ const FILTER_TABS: { value: ApprovalFilterStatus; label: string }[] = [
 ]
 
 export function ApprovalsPage() {
+  const [searchParams] = useSearchParams()
   const [filterStatus, setFilterStatus] = useState<ApprovalFilterStatus>('pending')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('approvalId'))
   const [comment, setComment] = useState('')
 
   useRunsStream({ enabled: true })
@@ -42,8 +43,9 @@ export function ApprovalsPage() {
 
   const approvals: ApprovalRequestRecord[] = approvalsQuery.data?.approvals ?? []
   const pendingCount = approvalsQuery.data?.pending_count ?? 0
+  const effectiveSelectedId = selectedId ?? searchParams.get('approvalId')
   const selected =
-    approvals.find((item) => item.id === selectedId) ?? approvals[0] ?? null
+    approvals.find((item) => item.id === effectiveSelectedId) ?? approvals[0] ?? null
 
   const decisionError = getMutationErrorMessage(decideMutation.error)
 

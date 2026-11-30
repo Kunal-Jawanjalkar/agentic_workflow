@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Radio } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { fetchRun, listRuns, type WorkflowRunRecord } from '@/features/runs/api'
 import { RunDetailView } from '@/features/runs/run-ui'
@@ -13,7 +14,8 @@ import {
 import { cn } from '@/lib/utils'
 
 export function RunsPage() {
-  const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(() => searchParams.get('runId'))
 
   const streamStatus = useRunsStream({ enabled: true })
 
@@ -22,7 +24,8 @@ export function RunsPage() {
     queryFn: () => listRuns(),
   })
 
-  const activeRunId = selectedRunId ?? runsQuery.data?.[0]?.id ?? null
+  const requestedRunId = searchParams.get('runId')
+  const activeRunId = selectedRunId ?? requestedRunId ?? runsQuery.data?.[0]?.id ?? null
 
   const detailQuery = useQuery({
     queryKey: runDetailQueryKey(activeRunId),

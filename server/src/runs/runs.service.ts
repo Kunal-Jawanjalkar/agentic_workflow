@@ -11,6 +11,7 @@ import {
 } from '../engine/workflow-graph.helpers'
 import { WorkflowQueueService } from '../engine/workflow-queue.service'
 import { Prisma } from '../generated/prisma/client'
+import { extractCostUsdFromOutput } from '../nodes/llm-shared'
 import { TriggerNodeConfig, TriggerNodeExecutor } from '../nodes/trigger-node'
 import { PrismaService } from '../prisma/prisma.service'
 import { hashTriggerSecret } from '../workflows/workflows.service'
@@ -29,6 +30,28 @@ function asPlainObject(value: unknown): Record<string, unknown> {
     return value as Record<string, unknown>
   }
   return {}
+}
+
+function sumNodeRunCostUsd(nodeRuns: ReadonlyArray<{ output: Prisma.JsonValue | null }> | undefined): number {
+  if (!nodeRuns || nodeRuns.length === 0) {
+    return 0
+  }
+  let total = 0
+  for (const nodeRun of nodeRuns) {
+    total += extractCostUsdFromOutput(nodeRun.output)
+  }
+  return Math.round(total * 1_000_000) / 1_000_000
+}
+
+export function startOfDayForOffset(tzOffsetMinutes = 0, now = new Date()): Date {
+  const safeOffset = Number.isFinite(tzOffsetMinutes) ? tzOffsetMinutes : 0
+  const localShifted = new Date(now.getTime() - safeOffset * 60_000)
+  const localMidnightMs = Date.UTC(
+    localShifted.getUTCFullYear(),
+    localShifted.getUTCMonth(),
+    localShifted.getUTCDate(),
+  )
+  return new Date(localMidnightMs + safeOffset * 60_000)
 }
 
 @Injectable()
@@ -297,6 +320,41 @@ export class RunsService {
     return { synced: true, schedule_id: result.scheduleId }
   }
 
+  async getMetricsForOwner(ownerId: string, tzOffsetMinutes = 0) {
+    const startOfToday = startOfDayForOffset(tzOffsetMinutes)
+
+    const [runsToday, completedRuns, failedRuns, todayNodeRuns] = await Promise.all([
+      this.prisma.workflowRun.count({
+        where: { owner_id: ownerId, created_at: { gte: startOfToday } },
+      }),
+      this.prisma.workflowRun.count({
+        where: { owner_id: ownerId, status: 'completed' },
+      }),
+      this.prisma.workflowRun.count({
+        where: { owner_id: ownerId, status: 'failed' },
+      }),
+      this.prisma.nodeRun.findMany({
+        where: {
+          node_type: { in: ['llm', 'agent'] },
+          run: { owner_id: ownerId, created_at: { gte: startOfToday } },
+        },
+        select: { output: true },
+      }),
+    ])
+
+    const finishedRuns = completedRuns + failedRuns
+    const successRate =
+      finishedRuns > 0 ? Math.round((completedRuns / finishedRuns) * 100) : null
+
+    return {
+      runs_today: runsToday,
+      completed_runs: completedRuns,
+      failed_runs: failedRuns,
+      success_rate: successRate,
+      spend_today_usd: sumNodeRunCostUsd(todayNodeRuns),
+    }
+  }
+
   async listRunsForOwner(ownerId: string, workflowId?: string) {
     const runs = await this.prisma.workflowRun.findMany({
       where: {
@@ -307,6 +365,7 @@ export class RunsService {
       take: 50,
       include: {
         workflow: { select: { name: true } },
+        node_runs: { select: { output: true } },
         _count: { select: { node_runs: true } },
       },
     })
@@ -315,6 +374,7 @@ export class RunsService {
       runs: runs.map((run) => ({
         ...serializeWorkflowRun(run, run.workflow.name),
         node_run_count: run._count.node_runs,
+        cost_usd: sumNodeRunCostUsd(run.node_runs),
       })),
     }
   }
@@ -333,6 +393,7 @@ export class RunsService {
 
     return {
       ...serializeWorkflowRun(run, run.workflow.name),
+      cost_usd: sumNodeRunCostUsd(run.node_runs),
       node_runs: run.node_runs.map((nodeRun) => serializeNodeRun(nodeRun)),
     }
   }

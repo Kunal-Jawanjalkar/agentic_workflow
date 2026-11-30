@@ -14,8 +14,10 @@ import {
   extractMessageText,
   interpolatePrompt,
   isPlainObject,
+  LlmUsageSummary,
   parseJsonResponse,
   parseOptionalBaseUrl,
+  summarizeLlmUsage,
 } from './llm-shared'
 import {
   NodeExecutionContext,
@@ -39,6 +41,7 @@ const LlmGraphAnnotation = Annotation.Root({
   structuredOutput: Annotation<boolean>(),
   text: Annotation<string>(),
   parsed: Annotation<unknown>(),
+  usage: Annotation<LlmUsageSummary | undefined>(),
 })
 
 @Injectable()
@@ -147,7 +150,11 @@ export class LlmNodeExecutor implements NodeExecutor<LlmNodeConfig> {
             )
           }
         }
-        return { text, parsed }
+        return {
+          text,
+          parsed,
+          usage: summarizeLlmUsage([aiMessage], validated.model),
+        }
       })
       .addEdge(START, 'invoke_model')
       .addEdge('invoke_model', END)
@@ -158,6 +165,7 @@ export class LlmNodeExecutor implements NodeExecutor<LlmNodeConfig> {
       structuredOutput: validated.structured_output,
       text: '',
       parsed: null,
+      usage: undefined,
     })
 
     return {
@@ -167,6 +175,7 @@ export class LlmNodeExecutor implements NodeExecutor<LlmNodeConfig> {
         model: validated.model,
         provider: credential.provider,
         structured_output: validated.structured_output,
+        ...(finalState.usage ? { usage: finalState.usage } : {}),
       },
       outputHandle: 'default',
       status: 'completed',

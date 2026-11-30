@@ -146,6 +146,40 @@ describe('LlmNodeExecutor', () => {
     })
   })
 
+  it('records token usage and estimated USD cost when usage_metadata is returned', async () => {
+    credentialsService.getSecretWithProviderForOwner.mockResolvedValue({
+      id: 'cred-1',
+      name: 'OpenAI Main',
+      provider: 'openai',
+      secret: { apiKey: 'sk-test-secret' },
+    })
+
+    const invokeMock = jest.fn().mockResolvedValue(
+      new AIMessage({
+        content: 'Billing issue',
+        usage_metadata: { input_tokens: 1000, output_tokens: 500, total_tokens: 1500 },
+      }),
+    )
+    executor.mockModel = { invoke: invokeMock } as unknown as BaseChatModel
+
+    const result = await executor.execute(
+      {
+        credential_label: 'OpenAI Main',
+        model: 'gpt-4o-mini',
+        prompt: 'Classify: {{ trigger.body.text }}',
+        structured_output: false,
+      },
+      baseCtx,
+    )
+
+    expect(result.output.usage).toEqual({
+      input_tokens: 1000,
+      output_tokens: 500,
+      total_tokens: 1500,
+      cost_usd: 0.00045,
+    })
+  })
+
   it('throws when credential_label is missing', async () => {
     await expect(
       executor.execute(

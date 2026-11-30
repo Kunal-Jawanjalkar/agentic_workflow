@@ -36,6 +36,8 @@ export function runDetailQueryKey(runId: string | null) {
   return ['runs', 'detail', runId] as const
 }
 
+export const runMetricsQueryKey = ['runs', 'metrics'] as const
+
 export function buildRunsWsUrl(workflowId?: string): string {
   const apiBase = import.meta.env.VITE_API_URL
   const baseOrigin =
@@ -62,6 +64,7 @@ export function mergeRunIntoList(
     ...incoming,
     workflow_name: incoming.workflow_name ?? existing.workflow_name,
     node_run_count: incoming.node_run_count ?? existing.node_run_count,
+    cost_usd: incoming.cost_usd ?? existing.cost_usd,
   }
   return next
 }
@@ -161,6 +164,7 @@ export function useRunsStream(options: {
               : prev,
           )
           void queryClient.invalidateQueries({ queryKey: approvalQueryKeys.all })
+          void queryClient.invalidateQueries({ queryKey: runMetricsQueryKey })
           return
         }
 
@@ -172,6 +176,7 @@ export function useRunsStream(options: {
             }
             return mergeNodeRunIntoDetail(prev, msg.runId, msg.nodeRun)
           })
+          void queryClient.invalidateQueries({ queryKey: runMetricsQueryKey })
           if (isNewNodeRun) {
             const bumpCount = (list: WorkflowRunRecord[] | undefined) =>
               list?.map((r) =>
