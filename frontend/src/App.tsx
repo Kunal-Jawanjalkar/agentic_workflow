@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { HomePage } from '@/features/home/HomePage'
+import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
 import { CredentialsPage } from '@/features/credentials/CredentialsPage'
 import { KnowledgePage } from '@/features/knowledge/KnowledgePage'
 import { RunsPage } from '@/features/runs/RunsPage'
@@ -30,7 +31,7 @@ function App() {
           <Route path="workflows" element={<WorkflowsPage />} />
           <Route path="workflows/:workflowId" element={<WorkflowEditorPage />} />
           <Route path="runs" element={<RunsPage />} />
-          <Route path="approvals" element={<PlaceholderPage title="Approvals" />} />
+          <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="evals" element={<PlaceholderPage title="Evals" />} />
           <Route path="tools" element={<ToolsPage />} />
           <Route path="knowledge" element={<KnowledgePage />} />

@@ -3,14 +3,22 @@ import type { Edge, Node } from '@xyflow/react'
 
 import { Button } from '@/components/ui/button'
 import { AgentConfigFields } from '@/features/workflows/builder/AgentConfigFields'
+import { ApprovalConfigFields } from '@/features/workflows/builder/ApprovalConfigFields'
+import { ConditionConfigFields } from '@/features/workflows/builder/ConditionConfigFields'
 import { ConfigSchemaFields } from '@/features/workflows/builder/ConfigSchemaFields'
 import { useNodeTypes } from '@/features/workflows/builder/hooks'
+import { HttpConfigFields } from '@/features/workflows/builder/HttpConfigFields'
 import { LlmConfigFields } from '@/features/workflows/builder/LlmConfigFields'
+import { NotifyConfigFields } from '@/features/workflows/builder/NotifyConfigFields'
 import { TriggerConfigFields } from '@/features/workflows/builder/TriggerConfigFields'
 import type {
   AgentNodeConfig,
+  ApprovalNodeConfig,
   BuilderNodeData,
+  ConditionNodeConfig,
+  HttpNodeConfig,
   LlmNodeConfig,
+  NotifyNodeConfig,
   TriggerNodeConfig,
 } from '@/features/workflows/builder/types'
 
@@ -129,7 +137,50 @@ export function NodeInspectorPanel({
             onPatch={(patch) => onUpdateConfig(node.id, patch)}
           />
         ) : null}
-        {nodeType && data.type !== 'trigger' && data.type !== 'llm' && data.type !== 'agent' ? (
+        {nodeType && data.type === 'condition' ? (
+          <ConditionConfigFields
+            nodeId={node.id}
+            config={data.config as ConditionNodeConfig}
+            nodes={nodes}
+            edges={edges}
+            onPatch={(patch) => onUpdateConfig(node.id, patch)}
+          />
+        ) : null}
+        {nodeType && data.type === 'http' ? (
+          <HttpConfigFields
+            nodeId={node.id}
+            config={data.config as HttpNodeConfig}
+            nodes={nodes}
+            edges={edges}
+            onPatch={(patch) => onUpdateConfig(node.id, patch)}
+          />
+        ) : null}
+        {nodeType && data.type === 'approval' ? (
+          <ApprovalConfigFields
+            nodeId={node.id}
+            config={data.config as ApprovalNodeConfig}
+            nodes={nodes}
+            edges={edges}
+            onPatch={(patch) => onUpdateConfig(node.id, patch)}
+          />
+        ) : null}
+        {nodeType && data.type === 'notify' ? (
+          <NotifyConfigFields
+            nodeId={node.id}
+            config={data.config as NotifyNodeConfig}
+            nodes={nodes}
+            edges={edges}
+            onPatch={(patch) => onUpdateConfig(node.id, patch)}
+          />
+        ) : null}
+        {nodeType &&
+        data.type !== 'trigger' &&
+        data.type !== 'llm' &&
+        data.type !== 'agent' &&
+        data.type !== 'condition' &&
+        data.type !== 'http' &&
+        data.type !== 'approval' &&
+        data.type !== 'notify' ? (
           <ConfigSchemaFields
             configSchema={nodeType.config_schema}
             config={data.config as Record<string, unknown>}

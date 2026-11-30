@@ -14,7 +14,7 @@ describe('AppBrand', () => {
 
     const link = screen.getByRole('link', { name: /handoff/i })
     expect(link).toHaveAttribute('href', '/')
-    expect(screen.getByText('Handoff')).toBeInTheDocument()
+    expect(screen.getByText('Handsoff')).toBeInTheDocument()
     expect(link.querySelector('[aria-hidden="true"]')).toHaveTextContent('H')
   })
 })

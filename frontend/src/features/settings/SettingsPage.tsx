@@ -9,7 +9,7 @@ export function SettingsPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Customize how Handoff looks on your device.
+          Customize how Handsoff looks on your device.
         </p>
       </header>
 

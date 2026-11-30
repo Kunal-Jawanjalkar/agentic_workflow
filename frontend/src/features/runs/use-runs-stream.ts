@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
+import { approvalQueryKeys } from '@/features/approvals/api'
 import type { NodeRunRecord, WorkflowRunRecord } from '@/features/runs/api'
 
 export type RunsStreamStatus = 'connecting' | 'live' | 'reconnecting' | 'offline'
@@ -159,6 +160,7 @@ export function useRunsStream(options: {
                 }
               : prev,
           )
+          void queryClient.invalidateQueries({ queryKey: approvalQueryKeys.all })
           return
         }
 

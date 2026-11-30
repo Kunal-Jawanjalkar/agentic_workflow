@@ -82,7 +82,9 @@ export class RunsWebSocketService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    const isTest = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined
+    const isTest =
+      this.config.get('NODE_ENV', { infer: true }) === 'test' ||
+      process.env.JEST_WORKER_ID !== undefined
     if (isTest) {
       return
     }

@@ -154,8 +154,10 @@ export class WorkflowNodeProcessor extends WorkerHost {
       const result = await executor.execute(config, {
         ownerId,
         workflowId,
+        workflowVersionId,
         executionId: runId,
         nodeId,
+        nodeRunId: nodeRun.id,
         input: nodeInput,
       })
 

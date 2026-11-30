@@ -2,6 +2,7 @@ import { BullModule } from '@nestjs/bullmq'
 import { Module } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
+import { ApprovalsModule } from './approvals/approvals.module'
 import { AuthModule } from './auth/auth.module'
 import { AppConfigModule } from './config/config.module'
 import { EnvironmentVariables } from './config/env'
@@ -35,6 +36,7 @@ import { AppController } from './app.controller'
     }),
     PrismaModule,
     AuthModule,
+    ApprovalsModule,
     CustomToolsModule,
     KnowledgeModule,
     NodesModule,

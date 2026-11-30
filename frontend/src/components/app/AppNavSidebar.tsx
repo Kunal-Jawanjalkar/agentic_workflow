@@ -1,7 +1,6 @@
 import {
   BookOpen,
   CheckSquare,
-  FlaskConical,
   Home,
   KeyRound,
   Play,
@@ -13,6 +12,7 @@ import { NavLink, useMatch } from 'react-router-dom'
 
 import { appShellHeaderClassName } from '@/components/app/app-shell-layout'
 import { AppBrand } from '@/components/app/AppBrand'
+import { usePendingApprovalsCount } from '@/features/approvals/hooks'
 import { cn } from '@/lib/utils'
 import { SidebarCollapseToggle } from '@/components/app/SidebarCollapseToggle'
 import { ThemeToggle } from '@/components/app/ThemeToggle'
@@ -39,7 +39,6 @@ const mainNav = [
     to: '/approvals',
     icon: CheckSquare,
     end: false,
-    badge: '3',
   },
   // { title: 'Evals', to: '/evals', icon: FlaskConical, end: false },
   { title: 'Tools', to: '/tools', icon: Wrench, end: false },
@@ -49,7 +48,7 @@ const mainNav = [
 
 type NavItemConfig = (typeof mainNav)[number]
 
-function NavItem({ item }: { item: NavItemConfig }) {
+function NavItem({ item, badge }: { item: NavItemConfig; badge?: number }) {
   const match = useMatch({ path: item.to, end: item.end })
 
   return (
@@ -62,8 +61,8 @@ function NavItem({ item }: { item: NavItemConfig }) {
         <item.icon className="size-4" />
         <span>{item.title}</span>
       </SidebarMenuButton>
-      {'badge' in item && item.badge ? (
-        <SidebarMenuBadge className="bg-red-500 text-white">{item.badge}</SidebarMenuBadge>
+      {badge && badge > 0 ? (
+        <SidebarMenuBadge className="bg-amber-500 text-black">{badge}</SidebarMenuBadge>
       ) : null}
     </SidebarMenuItem>
   )
@@ -87,6 +86,8 @@ function SettingsNavItem() {
 }
 
 export function AppNavSidebar() {
+  const pendingApprovals = usePendingApprovalsCount()
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader
@@ -105,7 +106,11 @@ export function AppNavSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {mainNav.map((item) => (
-                <NavItem key={item.to} item={item} />
+                <NavItem
+                  key={item.to}
+                  item={item}
+                  badge={item.to === '/approvals' ? pendingApprovals : undefined}
+                />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>

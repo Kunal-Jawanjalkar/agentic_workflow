@@ -55,6 +55,18 @@ export class EnvironmentVariables {
   @IsBoolean()
   @IsOptional()
   WORKER_ENABLED = true
+
+  @IsString()
+  @IsOptional()
+  NODE_ENV?: string
+
+  @IsString()
+  @IsOptional()
+  RESEND_API_KEY?: string
+
+  @IsString()
+  @IsOptional()
+  RESEND_FROM_EMAIL?: string
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {

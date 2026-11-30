@@ -10,7 +10,7 @@ export function AppBrand({ className }: AppBrandProps) {
   return (
     <NavLink
       to="/"
-      title="Handoff"
+      title="Handsoff"
       className={cn(
         'flex min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
         'group-data-[collapsible=icon]:justify-center',
@@ -26,7 +26,7 @@ export function AppBrand({ className }: AppBrandProps) {
       <span
         className="truncate text-lg font-semibold tracking-tight group-data-[collapsible=icon]:hidden"
       >
-        Handoff
+        Handsoff
       </span>
     </NavLink>
   )

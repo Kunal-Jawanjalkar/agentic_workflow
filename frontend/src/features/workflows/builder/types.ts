@@ -55,6 +55,7 @@ export type ConditionNodeConfig = {
 export type HttpNodeConfig = {
   url: string
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  credential_label?: string
   headers: Record<string, string>
   body: string | null
 }

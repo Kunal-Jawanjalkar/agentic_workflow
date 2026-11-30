@@ -20,7 +20,10 @@ export class RunEventsService implements OnModuleDestroy {
   constructor(private readonly config: ConfigService<EnvironmentVariables, true>) {}
 
   private isTestEnv(): boolean {
-    return process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined
+    return (
+      this.config.get('NODE_ENV', { infer: true }) === 'test' ||
+      process.env.JEST_WORKER_ID !== undefined
+    )
   }
 
   private redisOptions(): RedisOptions {

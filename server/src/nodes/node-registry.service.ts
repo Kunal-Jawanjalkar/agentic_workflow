@@ -3,9 +3,13 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { HttpDetailException } from '../common/http-detail.exception'
 
 import { AgentNodeExecutor } from './agent-node'
+import { ApprovalNodeExecutor } from './approval-node'
+import { ConditionNodeExecutor } from './condition-node'
+import { HttpNodeExecutor } from './http-node'
 import { LlmNodeExecutor } from './llm-node'
 import { NODE_TYPE_DESCRIPTORS } from './node-type-descriptors'
 import { NodeExecutor, NodeTypeDescriptor } from './node.types'
+import { NotifyNodeExecutor } from './notify-node'
 import { TriggerNodeExecutor } from './trigger-node'
 
 function executorKey(type: string, version: number): string {
@@ -21,8 +25,20 @@ export class NodeRegistryService {
     triggerNode: TriggerNodeExecutor,
     llmNode: LlmNodeExecutor,
     agentNode: AgentNodeExecutor,
+    conditionNode: ConditionNodeExecutor,
+    httpNode: HttpNodeExecutor,
+    approvalNode: ApprovalNodeExecutor,
+    notifyNode: NotifyNodeExecutor,
   ) {
-    const registered: NodeExecutor<unknown>[] = [triggerNode, llmNode, agentNode]
+    const registered: NodeExecutor<unknown>[] = [
+      triggerNode,
+      llmNode,
+      agentNode,
+      conditionNode,
+      httpNode,
+      approvalNode,
+      notifyNode,
+    ]
 
     for (const executor of registered) {
       const { type, version } = executor.descriptor
