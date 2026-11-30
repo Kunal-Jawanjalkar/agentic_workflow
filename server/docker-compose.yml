@@ -18,7 +18,6 @@ services:
       - "127.0.0.1:8001:8001"
     restart: unless-stopped
     volumes:
-      - ../node-types.json:/node-types.json:ro
       - ./src:/app/src
       - ./prisma:/app/prisma
       - ./prisma.config.ts:/app/prisma.config.ts:ro

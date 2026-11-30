@@ -5,6 +5,8 @@ import { nodeKindIcons } from '@/features/workflows/builder/node-icons'
 import type { BuilderNodeData } from '@/features/workflows/builder/types'
 import { cn } from '@/lib/utils'
 
+const handleClassName = '!bg-muted-foreground !w-2 !h-2'
+
 function WorkflowBuilderNodeComponent({
   data,
   selected,
@@ -25,11 +27,7 @@ function WorkflowBuilderNodeComponent({
       )}
     >
       {isTrigger ? null : (
-        <Handle
-          type="target"
-          position={Position.Top}
-          className="!h-2 !w-2 !border-0 !bg-transparent !opacity-0"
-        />
+        <Handle type="target" position={Position.Top} className={handleClassName} />
       )}
       <span className="flex items-center justify-center gap-1.5">
         <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -37,21 +35,11 @@ function WorkflowBuilderNodeComponent({
       </span>
       {isCondition ? (
         <>
-          <Handle
-            id="yes"
-            type="source"
-            position={Position.Right}
-            className="!bg-muted-foreground !w-2 !h-2"
-          />
-          <Handle
-            id="no"
-            type="source"
-            position={Position.Bottom}
-            className="!bg-muted-foreground !w-2 !h-2"
-          />
+          <Handle id="yes" type="source" position={Position.Right} className={handleClassName} />
+          <Handle id="no" type="source" position={Position.Bottom} className={handleClassName} />
         </>
       ) : (
-        <Handle type="source" position={Position.Bottom} className="!bg-muted-foreground !w-2 !h-2" />
+        <Handle type="source" position={Position.Bottom} className={handleClassName} />
       )}
     </div>
   )

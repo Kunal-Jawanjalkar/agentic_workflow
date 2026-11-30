@@ -56,7 +56,7 @@ describe('WorkflowBuilderNode', () => {
     expect(container.querySelector('.react-flow__handle-bottom')).not.toBeNull()
   })
 
-  it('hides the incoming handle so the arrow meets the node without a dot', () => {
+  it('renders a visible incoming handle dot matching the outgoing handle', () => {
     const { container } = renderNode({
       label: 'LLM',
       type: 'llm',
@@ -67,7 +67,8 @@ describe('WorkflowBuilderNode', () => {
     const incoming = container.querySelector('.react-flow__handle-top')
 
     expect(incoming).not.toBeNull()
-    expect(incoming).toHaveClass('!opacity-0')
+    expect(incoming).toHaveClass('!bg-muted-foreground', '!w-2', '!h-2')
+    expect(incoming).not.toHaveClass('!opacity-0')
     expect(container.querySelector('.react-flow__handle-bottom')).not.toBeNull()
   })
 })

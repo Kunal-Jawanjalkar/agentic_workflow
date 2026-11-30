@@ -7,7 +7,6 @@ import { ApprovalNodeExecutor } from './approval-node'
 import { ConditionNodeExecutor } from './condition-node'
 import { HttpNodeExecutor } from './http-node'
 import { LlmNodeExecutor } from './llm-node'
-import { NODE_TYPE_DESCRIPTORS } from './node-type-descriptors'
 import { NodeExecutor, NodeTypeDescriptor } from './node.types'
 import { NotifyNodeExecutor } from './notify-node'
 import { TriggerNodeExecutor } from './trigger-node'
@@ -45,15 +44,7 @@ export class NodeRegistryService {
       this.executors.set(executorKey(type, version), executor)
     }
 
-    const registeredTypes = new Set(registered.map((executor) => executor.descriptor.type))
-    const fallbackDescriptors = NODE_TYPE_DESCRIPTORS.filter(
-      (descriptor) => !registeredTypes.has(descriptor.type),
-    )
-
-    this.descriptors = [
-      ...registered.map((executor) => executor.descriptor),
-      ...fallbackDescriptors,
-    ]
+    this.descriptors = registered.map((executor) => executor.descriptor)
   }
 
   listDescriptors(): NodeTypeDescriptor[] {
