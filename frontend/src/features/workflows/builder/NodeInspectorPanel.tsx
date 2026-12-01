@@ -173,14 +173,7 @@ export function NodeInspectorPanel({
             onPatch={(patch) => onUpdateConfig(node.id, patch)}
           />
         ) : null}
-        {nodeType &&
-        data.type !== 'trigger' &&
-        data.type !== 'llm' &&
-        data.type !== 'agent' &&
-        data.type !== 'condition' &&
-        data.type !== 'http' &&
-        data.type !== 'approval' &&
-        data.type !== 'notify' ? (
+        {nodeType && !Object.hasOwn(kindLabels, data.type) ? (
           <ConfigSchemaFields
             configSchema={nodeType.config_schema}
             config={data.config as Record<string, unknown>}

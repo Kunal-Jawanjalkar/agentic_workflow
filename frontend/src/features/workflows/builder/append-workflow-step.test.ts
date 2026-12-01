@@ -211,7 +211,7 @@ describe('appendWorkflowStep', () => {
         label: 'Notify',
         type: 'notify' as const,
         version: 1,
-        config: { channel: 'email', to: '', subject: '', body: '' },
+        config: { channel: 'email' as const, to: '', subject: '', body: '' },
       },
     }
     const nodes = [
