@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/Kunal-Jawanjalkar/handsoff-backend
+  IMAGE: ghcr.io/kunal-jawanjalkar/handsoff-backend
 
 jobs:
   build-backend:
