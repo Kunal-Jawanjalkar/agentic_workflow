@@ -3,6 +3,7 @@ import { ReactFlowProvider, useEdgesState, useNodesState, type Node } from '@xyf
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
+import { HeaderAccountActions } from '@/components/app/HeaderAccountActions'
 import {
   isActiveRunStatus,
   mergeRunIntoList,
@@ -395,6 +396,7 @@ function WorkflowBuilderInner() {
         onUnpublish={persistedId && !useDemoGraph ? () => void handleUnpublish() : undefined}
         isPublishing={isPublishing}
         publishDisabled={!persistedId || useDemoGraph || !workflowHasTrigger(nodes)}
+        trailingActions={<HeaderAccountActions compact />}
       />
       <div className="flex min-h-0 flex-1">
         <AddNodePanel hasTrigger={workflowHasTrigger(nodes)} onAddNode={onAddNode} />

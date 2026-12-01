@@ -27,3 +27,9 @@ export function loginUser(body: LoginRequest): Promise<LoginResponse> {
     body: JSON.stringify(body),
   })
 }
+
+export function logoutUser(): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/logout', {
+    method: 'POST',
+  })
+}

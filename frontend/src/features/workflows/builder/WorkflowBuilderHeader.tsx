@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Check, History, Pencil, X } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 
 import { appShellHeaderClassName } from '@/components/app/app-shell-layout'
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,7 @@ type WorkflowBuilderHeaderProps = {
   onUnpublish?: () => void | Promise<void>
   isPublishing?: boolean
   publishDisabled?: boolean
+  trailingActions?: ReactNode
 }
 
 function EditableWorkflowTitle({
@@ -165,6 +166,7 @@ export function WorkflowBuilderHeader({
   onUnpublish,
   isPublishing = false,
   publishDisabled = false,
+  trailingActions,
 }: WorkflowBuilderHeaderProps) {
   const [confirmAction, setConfirmAction] = useState<'publish' | 'unpublish' | null>(null)
   const isPublished = statusTone === 'published'
@@ -258,6 +260,11 @@ export function WorkflowBuilderHeader({
               ? 'Unpublish'
               : 'Publish'}
         </Button>
+        {trailingActions ? (
+          <div className="hidden items-center gap-2 border-l border-border/60 pl-2 md:flex">
+            {trailingActions}
+          </div>
+        ) : null}
       </div>
 
       <DialogPrimitive.Root
