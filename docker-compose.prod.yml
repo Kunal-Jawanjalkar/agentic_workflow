@@ -22,7 +22,7 @@ services:
       - backend
 
   worker:
-    image: ghcr.io/YOUROWNER/handsoff-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/kunal-jawanjalkar/handsoff-backend:${IMAGE_TAG:-latest}
     command: ["node", "dist/src/worker.js"]
     restart: unless-stopped
     stop_grace_period: 60s
