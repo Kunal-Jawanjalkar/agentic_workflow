@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
+import { BrandLogo } from '@/components/app/AppBrand'
 import { ThemeToggle } from '@/components/app/ThemeToggle'
 
 type AuthPageShellProps = {
@@ -19,15 +20,16 @@ export function AuthPageShell({
   return (
     <div className="relative flex min-h-svh flex-col items-center justify-center bg-muted/40 px-4 py-12">
       <div className="absolute top-4 right-4">
-        <ThemeToggle iconOnly menuPlacement="bottom" />
+        <ThemeToggle iconOnly menuPlacement="top" menuAlign='expand'/>
       </div>
       <div className="w-full max-w-sm space-y-6">
-        <div className="space-y-1 text-center">
+        <div className="flex flex-col items-center space-y-2 text-center">
           <Link
             to="/"
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            aria-label="Handsoff"
+            className="inline-flex items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Agentic Workflow
+            <BrandLogo className="h-8" />
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>
